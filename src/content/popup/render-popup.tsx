@@ -1,3 +1,5 @@
+import { createRef } from 'preact';
+
 import type { FontFace, FontSize } from '../../common/content-config-params';
 import { html } from '../../utils/builder';
 import { classes } from '../../utils/classes';
@@ -16,7 +18,7 @@ import { MetadataContainer } from './Metadata/MetadataContainer';
 import { NameTable } from './Names/NameTable';
 import { WordTable } from './Words/WordTable';
 import { renderArrow } from './arrow';
-import { appendCloseButton } from './close';
+import { CloseButton } from './close';
 import type { CopyState } from './copy-state';
 import { addFontStyles, removeFontStyles } from './font-styles';
 import { mountPopupComponent, unmountPopupComponents } from './mount';
@@ -25,7 +27,7 @@ import { getPopupContainer } from './popup-container';
 import popupStyles from './popup.css?inline';
 import type { ShowPopupOptions } from './show-popup';
 import { CopyDetails, UpdatingStatus, showCopyDetails } from './status';
-import { onHorizontalSwipe } from './swipe';
+import { createHorizontalSwipeHandlers } from './swipe';
 import { TabBar, showWordsTab } from './tabs';
 
 export function renderPopup(
@@ -187,7 +189,17 @@ export function renderPopup(
     <UpdatingStatus />
   ) : null;
 
-  const contentContainer = <div class="content thin-scrollbars">{content}</div>;
+  const contentRef = createRef<HTMLDivElement>();
+  const swipeHandlers = showTabs
+    ? createHorizontalSwipeHandlers((direction) => {
+        options.onSwitchDictionary?.(direction === 'left' ? 'prev' : 'next');
+      })
+    : undefined;
+  const contentContainer = (
+    <div class="content thin-scrollbars" ref={contentRef} {...swipeHandlers}>
+      {content}
+    </div>
+  );
   const overlayContainer = (
     <div
       class={classes(
@@ -268,17 +280,9 @@ export function renderPopup(
         {!showTabs && onClosePopup ? (
           <div class="close-button-wrapper">
             {overlayContainer}
-            <div
-              class="close"
-              ref={(element) => {
-                if (element) {
-                  appendCloseButton(
-                    element,
-                    onClosePopup,
-                    closeShortcuts || []
-                  );
-                }
-              }}
+            <CloseButton
+              onClosePopup={onClosePopup}
+              closeShortcuts={closeShortcuts}
             />
           </div>
         ) : (
@@ -288,21 +292,15 @@ export function renderPopup(
     ),
   });
 
-  const contentElement = windowElem.querySelector<HTMLElement>('.content')!;
-  if (showTabs) {
-    onHorizontalSwipe(contentElement, (direction) => {
-      options.onSwitchDictionary?.(direction === 'left' ? 'prev' : 'next');
-    });
-  }
-
   // Scroll any selected items into view.
   //
   // We need to wait until after the popup has been positioned, however, as
   // otherwise we won't know if it's in view or not.
   requestAnimationFrame(() => {
+    const contentElement = contentRef.current;
     const selectedElem =
-      contentElement.querySelector('[data-type="expandable"] .-selected') ||
-      contentElement.querySelector('.-flash');
+      contentElement?.querySelector('[data-type="expandable"] .-selected') ||
+      contentElement?.querySelector('.-flash');
     selectedElem?.scrollIntoView({ block: 'nearest' });
   });
 

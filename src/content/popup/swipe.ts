@@ -1,49 +1,38 @@
 type HorizontalSwipeDirection = 'right' | 'left';
 
-export function onHorizontalSwipe(
-  element: HTMLElement,
-  handler: (swipeDirection: HorizontalSwipeDirection) => void
+export function createHorizontalSwipeHandlers(
+  onSwipe: (direction: HorizontalSwipeDirection) => void
 ) {
-  // Min x distance traveled to be considered swipe
+  // Minimum horizontal and maximum vertical travel in CSS pixels.
   const xMinThreshold = 50;
-  // Max y distance that can be traveled before
-  // it's no longer considered a horizontal swipe
   const yMaxThreshold = 100;
-  // Max time allowed to travel that distance
   const allowedTime = 200;
 
-  let startTime = 0;
-  let startX: number;
-  let startY: number;
+  let start: { x: number; y: number; time: number } | undefined;
 
-  element.addEventListener(
-    'touchstart',
-    function (e) {
-      startX = e.changedTouches[0].pageX;
-      startY = e.changedTouches[0].pageY;
-      startTime = performance.now();
+  return {
+    onTouchStart(event: TouchEvent) {
+      const touch = event.changedTouches[0];
+      start = { x: touch.pageX, y: touch.pageY, time: performance.now() };
     },
-    false
-  );
+    onTouchEnd(event: TouchEvent) {
+      if (!start) {
+        return;
+      }
 
-  element.addEventListener(
-    'touchend',
-    function (e) {
-      const touch = e.changedTouches[0];
-      const deltaX = touch.pageX - startX;
-      const deltaY = touch.pageY - startY;
-      const elapsedTime = performance.now() - startTime;
+      const touch = event.changedTouches[0];
+      const deltaX = touch.pageX - start.x;
+      const deltaY = touch.pageY - start.y;
+      const elapsedTime = performance.now() - start.time;
+      start = undefined;
 
-      // Check that elapsed time is within specified, horizontal dist
-      // traveled >= threshold, and vertical dist traveled <= 100
-      const isSwipe =
+      if (
         elapsedTime <= allowedTime &&
         Math.abs(deltaX) >= xMinThreshold &&
-        Math.abs(deltaY) <= yMaxThreshold;
-      if (isSwipe) {
-        handler(deltaX < 0 ? 'right' : 'left');
+        Math.abs(deltaY) <= yMaxThreshold
+      ) {
+        onSwipe(deltaX < 0 ? 'right' : 'left');
       }
     },
-    false
-  );
+  };
 }
