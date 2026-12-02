@@ -101,7 +101,8 @@ export function CopyOverlay(props: Props) {
         // It's important to align to the top so that if the popup is very long
         // we don't end up putting the copy buttons off screen somewhere.
         'tp:justify-start tp:items-center',
-        'tp:py-7 tp:isolate tp:overflow-hidden',
+        'tp:py-7 tp:isolate',
+        'thin-scrollbars tp:overflow-y-auto tp:overscroll-contain',
         // We fade the background so we always want a dark foreground color
         // here, regardless of the theme.
         'tp:text-black',
