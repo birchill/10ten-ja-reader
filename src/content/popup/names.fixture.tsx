@@ -10,7 +10,7 @@ export default function NamesPlaybackFixture() {
   };
 
   return (
-    <div class="entry-data">
+    <div>
       <NameTable
         entries={[
           {
