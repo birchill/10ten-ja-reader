@@ -94,6 +94,13 @@ export function renderPopup(
   const overlayContainer = html('div', {
     class: classes(
       'tp:stacked tp:grow tp:overflow-hidden',
+      // Only the copy overlay should size the grid while it is open. Keep the
+      // blurred dictionary layer within the grid so its content can scroll
+      // independently when the selected entry is brought into view.
+      'tp:has-overlay:relative tp:has-overlay:min-h-0 tp:has-overlay:overflow-clip',
+      'tp:has-overlay:[&>:first-child]:absolute',
+      'tp:has-overlay:[&>:first-child]:inset-0',
+      'tp:has-overlay:[&>:first-child]:[grid-area:auto]',
       'tp:has-overlay:[&>:first-child]:pointer-events-none',
       'tp:has-overlay:[&>:first-child]:starting:blur-none',
       'tp:has-overlay:[&>:first-child]:blur-[20px]',
@@ -152,7 +159,7 @@ export function renderPopup(
     case 'words':
       content = (
         <Expandable {...expandableProps}>
-          <div class="entry-data">
+          <div>
             <WordTable
               config={{
                 ...options,
@@ -195,9 +202,7 @@ export function renderPopup(
           return null;
         }
 
-        contentContainer.append(
-          html('div', { class: 'wordlist entry-data' }, metadata)
-        );
+        contentContainer.append(html('div', { class: 'wordlist' }, metadata));
       }
       break;
   }
@@ -347,26 +352,7 @@ function resetContainer({
   unmountPopupComponents(host);
 
   const container = html('div', { class: 'container' });
-  const windowDiv = html('div', {
-    class: classes(
-      'window',
-      // If the overlay is showing, don't constrain the window height since it
-      // might mean that the buttons on the overlay get cut off.
-      'tp:has-overlay:max-h-none',
-      // Let the size of the overlay determine the overall size of the popup
-      // contents.
-      //
-      // This prevents the window from suddenly getting very large when we drop
-      // the max-height definition above.
-      //
-      // Ideally we'd only do this if we were actually going to constrain the
-      // height anyway, but that's hard to detect so we just do this
-      // unconditionally and so far it seems to work ok.
-      'tp:has-overlay:[&.entry-data]:absolute',
-      'tp:has-overlay:[&.entry-data]:w-full'
-    ),
-    'data-type': 'window',
-  });
+  const windowDiv = html('div', { class: 'window', 'data-type': 'window' });
   container.append(windowDiv);
 
   // Set initial and interactive status

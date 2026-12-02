@@ -34,7 +34,7 @@ export function renderNamesEntries({
   options: RenderNamesOptions;
   popupHost: Element;
 }): HTMLElement {
-  const containerElement = html('div', { class: 'entry-data' });
+  const containerElement = html('div');
 
   mountPopupComponent({
     popupHost,

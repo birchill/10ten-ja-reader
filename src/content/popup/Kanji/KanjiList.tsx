@@ -26,7 +26,6 @@ export function KanjiList(props: KanjiListProps) {
   return (
     <div
       class={classes(
-        'entry-data',
         // Make each kanji item have the same height so that when we scroll the
         // next one into view it fits.
         //
