@@ -42,6 +42,7 @@ beforeEach(() => {
 
 afterEach(() => {
   removePopup();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
 });
 
@@ -145,6 +146,57 @@ it.each([
     );
   }
 );
+
+it('keeps the copy overlay height floor when the viewport caps the height', () => {
+  vi.spyOn(document.documentElement, 'clientHeight', 'get').mockReturnValue(
+    400
+  );
+
+  const result = showPopup(namesResult, {
+    ...options,
+    dictToShow: 'names',
+    fixedPosition: {
+      x: 5,
+      y: 5,
+      anchor: 'left',
+      direction: 'disjoint',
+      side: 'disjoint',
+    },
+    copyState: { kind: 'active', index: 0, mode: 'mouse' },
+    previousHeight: 500,
+  });
+
+  const styles = result!.popup.style;
+  expect(styles.getPropertyValue('--tenten-min-height')).toBe('500px');
+  expect(styles.getPropertyValue('--tenten-max-height')).toBe('390px');
+});
+
+it('reports the height after wrapping to a width cap without an arrow', () => {
+  vi.spyOn(document.documentElement, 'clientWidth', 'get').mockReturnValue(800);
+  vi.spyOn(globalThis, 'getComputedStyle').mockImplementation(() => {
+    const host = document.getElementById('tenten-ja-window');
+    const style = document.createElement('div').style;
+    style.height = host?.style.getPropertyValue('--tenten-max-width')
+      ? '100px'
+      : '50px';
+    return style;
+  });
+
+  const result = showPopup(namesResult, {
+    ...options,
+    dictToShow: 'names',
+    displayMode: 'ghost',
+    fixedPosition: {
+      x: 700,
+      y: 5,
+      anchor: 'left',
+      direction: 'disjoint',
+      side: 'disjoint',
+    },
+  });
+
+  expect(result?.size.height).toBe(100);
+});
 
 it.each(['top', 'none'] as const)(
   'renders one working close button with tab display "%s"',

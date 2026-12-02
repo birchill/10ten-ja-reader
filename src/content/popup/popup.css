@@ -284,12 +284,14 @@
   }
 
   .container .window {
-    /* The minimum comes from the measured height, which includes borders. */
-    min-height: calc(var(--tenten-min-height) - 2 * var(--window-border-width));
+    /* CSS min-height otherwise takes precedence over max-height. */
+    min-height: min(
+      var(--tenten-min-height),
+      var(--tenten-max-height, var(--tenten-min-height))
+    );
   }
 
   .window {
-    --window-border-width: 1px;
     max-width: var(--tenten-max-width, 600px);
     max-width: var(--tenten-max-width, min(600px, calc(100vw - 30px)));
 
@@ -303,7 +305,7 @@
 
     color: var(--text-color);
     background: var(--bg-color);
-    border: var(--window-border-width) solid var(--border-color);
+    border: 1px solid var(--border-color);
   }
 
   /* When the tabs are shown on top, make the window have a consistent width

@@ -144,8 +144,18 @@ export function showPopup(
   // Apply the popup position
   //
 
-  if (minHeight && !popupPos.constrainHeight) {
-    popup.style.setProperty('--tenten-min-height', `${minHeight}px`);
+  if (minHeight) {
+    popup.style.setProperty(
+      '--tenten-min-height',
+      `${Math.max(0, minHeight - popupSize.borderHeight)}px`
+    );
+  }
+
+  if (popupPos.constrainHeight) {
+    popup.style.setProperty(
+      '--tenten-max-height',
+      `${popupPos.constrainHeight}px`
+    );
   }
 
   if (
@@ -176,13 +186,6 @@ export function showPopup(
     } else {
       popup.style.removeProperty('--tenten-max-width');
     }
-
-    if (popupPos.constrainHeight) {
-      popup.style.setProperty(
-        '--tenten-max-height',
-        `${popupPos.constrainHeight}px`
-      );
-    }
   }
 
   //
@@ -200,9 +203,14 @@ export function showPopup(
     direction !== 'disjoint' &&
     side !== 'disjoint';
 
-  // For interactive popups the CSS height cap applies to the content box.
-  // Read back the full height so it can be used as the next overlay's floor.
-  if (showArrow || (options.interactive && popupPos.constrainHeight)) {
+  // A width cap can also change the height by wrapping text. Read back the
+  // resulting size for positioning the arrow and sizing the next overlay.
+  if (
+    showArrow ||
+    popupPos.constrainWidth ||
+    popupPos.constrainHeight ||
+    minHeight
+  ) {
     popupSize = getPopupDimensions(popup);
   }
 
@@ -232,20 +240,26 @@ export function showPopup(
 function getPopupDimensions(hostElem: HTMLElement): {
   width: number;
   height: number;
+  borderHeight: number;
 } {
   // Measure the size of the inner window so that we don't include the padding
   // for the shadow
   const windowElem = hostElem.shadowRoot?.querySelector('.window');
-  const width =
-    (windowElem instanceof HTMLElement ? windowElem.offsetWidth : 0) || 200;
-  let height = 0;
-  if (windowElem instanceof HTMLElement) {
-    // Avoid rounding away fractional CSS pixels for the height floor.
-    // Standalone SVG still needs the size before the wrapper's transform.
-    height = isSvgDoc(document)
-      ? windowElem.offsetHeight
-      : windowElem.getBoundingClientRect().height;
+  if (!(windowElem instanceof HTMLElement)) {
+    return { width: 200, height: 0, borderHeight: 0 };
   }
 
-  return { width, height };
+  // The resolved CSS height keeps fractional pixels and uses layout units
+  // even when the page applies CSS zoom or an SVG wrapper is transformed.
+  const style = getComputedStyle(windowElem);
+  const borderHeight =
+    (Number.parseFloat(style.borderTopWidth) || 0) +
+    (Number.parseFloat(style.borderBottomWidth) || 0);
+  return {
+    width: windowElem.offsetWidth || 200,
+    height: style.height.endsWith('px')
+      ? Number.parseFloat(style.height) + borderHeight
+      : windowElem.offsetHeight,
+    borderHeight,
+  };
 }
