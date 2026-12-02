@@ -1,22 +1,20 @@
 import type { MajorDataSeries } from '@birchill/jpdict-idb';
-import browser from 'webextension-polyfill';
 
-import { html } from '../../utils/builder';
+import { useLocale } from '../../common/i18n';
 import { getMouseCapabilityMql } from '../../utils/device';
 import { getFirefoxMajorVersion, isFenix } from '../../utils/ua-utils';
 
 import type { DisplayMode } from '../popup-state';
 import type { QueryResult } from '../query';
 
-import { appendCloseButton } from './close';
-import {
-  renderBook,
-  renderCog,
-  renderKanjiIcon,
-  renderPerson,
-  renderPin,
-} from './icons';
-import { getLangTag } from './lang-tag';
+import { CloseButton } from './close';
+import { BookIcon, CogIcon, KanjiIcon, PersonIcon, PinIcon } from './icons';
+
+const tabs = [
+  { series: 'words', Icon: BookIcon },
+  { series: 'kanji', Icon: KanjiIcon },
+  { series: 'names', Icon: PersonIcon },
+] as const;
 
 type TabBarProps = {
   closeShortcuts?: ReadonlyArray<string>;
@@ -30,122 +28,98 @@ type TabBarProps = {
   selectedTab: MajorDataSeries;
 };
 
-export function TabBar(props: TabBarProps) {
-  // Populate the legacy controls before Expandable measures the popup.
-  return (
-    <div
-      class="tab-bar"
-      lang={getLangTag()}
-      onPointerUp={() => {
-        // Dummy event to make Safari not eat clicks on the child links / buttons.
-      }}
-      ref={(element) => {
-        if (element) {
-          populateTabBar(element, props);
-        }
-      }}
-    />
-  );
-}
+export function TabBar({
+  closeShortcuts,
+  displayMode,
+  enabledTabs,
+  onClosePopup,
+  onShowSettings,
+  onSwitchDictionary,
+  onTogglePin,
+  pinShortcuts,
+  selectedTab,
+}: TabBarProps) {
+  const { t, langTag } = useLocale();
 
-function populateTabBar(
-  tabBar: HTMLElement,
-  {
-    closeShortcuts,
-    displayMode,
-    enabledTabs,
-    onClosePopup,
-    onShowSettings,
-    onSwitchDictionary,
-    onTogglePin,
-    pinShortcuts,
-    selectedTab,
-  }: TabBarProps
-): void {
-  tabBar.replaceChildren();
-
-  const list = html('ul', { class: 'tabs' });
-
-  const sections: Array<{
-    series: MajorDataSeries;
-    renderIcon: () => SVGElement;
-  }> = [
-    { series: 'words', renderIcon: renderBook },
-    { series: 'kanji', renderIcon: renderKanjiIcon },
-    { series: 'names', renderIcon: renderPerson },
-  ];
-  for (const { series, renderIcon } of sections) {
-    const li = html('li', { class: 'tab', role: 'presentation' });
-
-    if (series === selectedTab) {
-      li.setAttribute('aria-selected', 'true');
-    } else if (!enabledTabs[series]) {
-      li.classList.add('disabled');
-    }
-
-    // We use a button because if it's a link there will be a little tooltip
-    // show in the corner of the browser when the user hovers over the tab.
-    const button = html('button', {});
-    if (series !== selectedTab && onSwitchDictionary) {
-      button.onclick = (event: Event) => {
-        event.preventDefault();
-        onSwitchDictionary(series);
-      };
-    }
-    li.append(button);
-
-    const icon = renderIcon();
-    icon.classList.add('icon');
-    button.append(icon);
-
-    button.append(
-      html('span', {}, browser.i18n.getMessage(`tabs_${series}_label`))
-    );
-
-    list.append(li);
-  }
-  tabBar.append(list);
-
-  // We don't want to show the pin on devices that don't have a mouse since it's
-  // generally not useful there (and just takes up room).
-  //
-  // If, however, the user somehow managed to get the popup into a pinned state,
-  // we should show the icon just so they don't get confused (and can get out of
-  // that state).
+  // On devices without a mouse, show the pin only if the user needs to unpin.
   const showPin =
     onTogglePin &&
     (getMouseCapabilityMql()?.matches !== false || displayMode === 'pinned');
-  if (showPin) {
-    tabBar.append(renderPinButton(onTogglePin, pinShortcuts || []));
-  }
+  const pinLabel = t('popup_pin_label');
+  const pinTitle = pinShortcuts?.length
+    ? `${pinLabel} (${pinShortcuts.join(' / ')})`
+    : pinLabel;
+  const settingsLabel = t('popup_settings_label');
 
-  if (onShowSettings && canLoadSettingsPage()) {
-    tabBar.append(renderSettingsButton(onShowSettings));
-  }
-
-  if (onClosePopup) {
-    const close = html('div', { class: 'close' });
-    appendCloseButton(close, onClosePopup, closeShortcuts || []);
-    tabBar.append(close);
-  }
-}
-
-function renderPinButton(
-  onTogglePin: () => void,
-  pinShortcuts: ReadonlyArray<string>
-): HTMLElement {
-  const label = browser.i18n.getMessage('popup_pin_label');
-  const title = pinShortcuts.length
-    ? `${label} (${pinShortcuts.join(' / ')})`
-    : label;
-  const pinButton = html(
-    'button',
-    { 'aria-label': label, title, class: 'pin-button', type: 'button' },
-    renderPin()
+  return (
+    <div
+      class="tab-bar"
+      lang={langTag}
+      onPointerUp={() => {
+        // Dummy event to make Safari not eat clicks on the child links / buttons.
+      }}
+    >
+      <ul class="tabs">
+        {tabs.map(({ series, Icon }) => {
+          const selected = series === selectedTab;
+          return (
+            <li
+              key={series}
+              class={selected || enabledTabs[series] ? 'tab' : 'tab disabled'}
+              aria-selected={selected ? 'true' : undefined}
+              role="presentation"
+            >
+              <button
+                onClick={
+                  !selected && onSwitchDictionary
+                    ? (event) => {
+                        event.preventDefault();
+                        onSwitchDictionary(series);
+                      }
+                    : undefined
+                }
+              >
+                <Icon />
+                <span>{t(`tabs_${series}_label`)}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+      {showPin && (
+        <div class="pin">
+          <button
+            aria-label={pinLabel}
+            title={pinTitle}
+            class="pin-button"
+            type="button"
+            onClick={onTogglePin}
+          >
+            <PinIcon />
+          </button>
+        </div>
+      )}
+      {onShowSettings && canLoadSettingsPage() && (
+        <div class="settings">
+          <button
+            aria-label={settingsLabel}
+            title={settingsLabel}
+            class="settings-button"
+            type="button"
+            onClick={onShowSettings}
+          >
+            <CogIcon />
+          </button>
+        </div>
+      )}
+      {onClosePopup && (
+        <CloseButton
+          onClosePopup={onClosePopup}
+          closeShortcuts={closeShortcuts}
+        />
+      )}
+    </div>
   );
-  pinButton.onclick = onTogglePin;
-
-  return html('div', { class: 'pin' }, pinButton);
 }
 
 function canLoadSettingsPage(): boolean {
@@ -157,23 +131,6 @@ function canLoadSettingsPage(): boolean {
   //
   // That was fixed in Firefox 153.
   return !isFenix() || getFirefoxMajorVersion() >= 153;
-}
-
-function renderSettingsButton(onShowSettings: () => void): HTMLElement {
-  const label = browser.i18n.getMessage('popup_settings_label');
-  const settingsButton = html(
-    'button',
-    {
-      'aria-label': label,
-      title: label,
-      class: 'settings-button',
-      type: 'button',
-    },
-    renderCog()
-  );
-  settingsButton.onclick = onShowSettings;
-
-  return html('div', { class: 'settings' }, settingsButton);
 }
 
 // We have some slightly complicated logic to determine if we show the words

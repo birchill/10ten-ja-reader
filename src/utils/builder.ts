@@ -1,4 +1,4 @@
-import { HTML_NS, SVG_NS } from './dom-utils';
+import { HTML_NS } from './dom-utils';
 
 // Little helper to simplify creating HTML elements that takes care of:
 //
@@ -16,32 +16,6 @@ export function html<K extends keyof HTMLElementTagNameMap>(
     HTML_NS,
     tagName
   ) as HTMLElementTagNameMap[K];
-
-  if (attributes) {
-    for (const key in attributes) {
-      const val = attributes[key];
-      if (typeof val !== 'undefined') {
-        elem.setAttribute(key, val);
-      }
-    }
-  }
-
-  if (children) {
-    elem.append(...children);
-  }
-
-  return elem;
-}
-
-export function svg<K extends keyof SVGElementTagNameMap>(
-  tagName: K,
-  attributes?: { [key: string]: string | undefined },
-  ...children: Array<Node | string>
-): SVGElementTagNameMap[K] {
-  const elem = document.createElementNS(
-    SVG_NS,
-    tagName
-  ) as SVGElementTagNameMap[K];
 
   if (attributes) {
     for (const key in attributes) {
