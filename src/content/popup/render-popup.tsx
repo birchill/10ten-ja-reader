@@ -202,7 +202,7 @@ export function renderPopup(
           return null;
         }
 
-        contentContainer.append(html('div', { class: 'wordlist' }, metadata));
+        contentContainer.append(metadata);
       }
       break;
   }
