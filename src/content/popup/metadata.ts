@@ -20,6 +20,10 @@ export function renderMetadata({
   meta: SelectionMeta;
   metaonly?: boolean;
 }): HTMLElement | null {
+  if (props.meta.type === 'currency' && !props.fxData) {
+    return null;
+  }
+
   const container = html('div');
   mountPopupComponent({
     popupHost,
