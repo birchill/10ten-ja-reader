@@ -19,7 +19,7 @@ import { NameTable } from './Names/NameTable';
 import { WordTable } from './Words/WordTable';
 import { renderArrow } from './arrow';
 import { CloseButton } from './close';
-import type { CopyState } from './copy-state';
+import { hasCopyOverlay } from './copy-state';
 import { addFontStyles, removeFontStyles } from './font-styles';
 import { mountPopupComponent, unmountPopupComponents } from './mount';
 import { PopupOptionsProvider } from './options-context';
@@ -159,7 +159,7 @@ export function renderPopup(
       break;
   }
 
-  const hasOverlay = showOverlay(options.copyState);
+  const hasOverlay = hasCopyOverlay(options.copyState);
   if (hasOverlay) {
     windowElem.dataset.hasOverlay = 'true';
   }
@@ -381,15 +381,9 @@ function resetContainer({
   host.style.removeProperty('--tenten-top');
   host.style.removeProperty('--tenten-max-width');
   host.style.removeProperty('--tenten-max-height');
+  host.style.removeProperty('--tenten-min-height');
 
   return windowDiv;
-}
-
-function showOverlay(copyState: CopyState): boolean {
-  return (
-    (copyState.kind === 'active' || copyState.kind === 'error') &&
-    (copyState.mode === 'touch' || copyState.mode === 'mouse')
-  );
 }
 
 export function renderPopupArrow(options: {

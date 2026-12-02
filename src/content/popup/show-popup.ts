@@ -21,7 +21,7 @@ import { isForeignObjectElement, isSvgDoc, isSvgSvgElement } from '../svg';
 import type { TtsPlaybackHandle } from '../tts-playback-controller';
 
 import type { KanjiStrokeAnimationHandle } from './Kanji/KanjiEntry';
-import type { CopyState } from './copy-state';
+import { type CopyState, hasCopyOverlay } from './copy-state';
 import {
   type PopupPosition,
   type PopupPositionConstraints,
@@ -112,11 +112,12 @@ export function showPopup(
 
   let popupSize = getPopupDimensions(popup);
 
-  // Apply any min height to the popup
+  // The overlay sizes the popup on its own, but the previous height is the
+  // floor so a short overlay doesn't pull the window away from the pointer.
 
   let minHeight = 0;
   if (
-    options.fixMinHeight &&
+    (options.fixMinHeight || hasCopyOverlay(options.copyState)) &&
     options.previousHeight &&
     popupSize.height < options.previousHeight
   ) {
@@ -126,7 +127,8 @@ export function showPopup(
   // Get the popup position
 
   const popupPos = getPopupPosition({
-    allowVerticalOverlap: options.allowOverlap || !!options.fixMinHeight,
+    allowVerticalOverlap:
+      options.allowOverlap || !!options.fixMinHeight || minHeight > 0,
     cursorClearance,
     cursorPos,
     fixedPosition: options.fixedPosition,
@@ -141,6 +143,10 @@ export function showPopup(
   //
   // Apply the popup position
   //
+
+  if (minHeight && !popupPos.constrainHeight) {
+    popup.style.setProperty('--tenten-min-height', `${minHeight}px`);
+  }
 
   if (
     isSvgDoc(document) &&
@@ -172,17 +178,10 @@ export function showPopup(
     }
 
     if (popupPos.constrainHeight) {
-      popup.style.removeProperty('--tenten-min-height');
       popup.style.setProperty(
         '--tenten-max-height',
         `${popupPos.constrainHeight}px`
       );
-    } else if (minHeight) {
-      popup.style.setProperty('--tenten-min-height', `${minHeight}px`);
-      popup.style.removeProperty('--tenten-max-height');
-    } else {
-      popup.style.removeProperty('--tenten-min-height');
-      popup.style.removeProperty('--tenten-max-height');
     }
   }
 
@@ -194,20 +193,25 @@ export function showPopup(
   // there is room for the arrow or not.
   //
 
-  if (
+  const { direction, side } = popupPos;
+  const showArrow =
     cursorPos &&
     (options.displayMode === 'hover' || options.displayMode === 'pinned') &&
-    popupPos.direction !== 'disjoint' &&
-    popupPos.side !== 'disjoint'
-  ) {
-    // Update the popup size now that we have positioned it.
-    popupSize = getPopupDimensions(popup);
+    direction !== 'disjoint' &&
+    side !== 'disjoint';
 
+  // For interactive popups the CSS height cap applies to the content box.
+  // Read back the full height so it can be used as the next overlay's floor.
+  if (showArrow || (options.interactive && popupPos.constrainHeight)) {
+    popupSize = getPopupDimensions(popup);
+  }
+
+  if (showArrow) {
     renderPopupArrow({
-      direction: popupPos.direction,
+      direction,
       popupPos: toScreenCoords({ x: popupPos.x, y: popupPos.y }),
       popupSize,
-      side: popupPos.side,
+      side,
       target: cursorPos,
       theme: options.popupStyle,
     });
@@ -217,7 +221,9 @@ export function showPopup(
     popup,
     size: {
       width: popupPos.constrainWidth ?? popupSize.width,
-      height: popupPos.constrainHeight ?? popupSize.height,
+      height: options.interactive
+        ? popupSize.height
+        : (popupPos.constrainHeight ?? popupSize.height),
     },
     pos: omit(popupPos, 'constrainWidth', 'constrainHeight'),
   };
@@ -232,7 +238,14 @@ function getPopupDimensions(hostElem: HTMLElement): {
   const windowElem = hostElem.shadowRoot?.querySelector('.window');
   const width =
     (windowElem instanceof HTMLElement ? windowElem.offsetWidth : 0) || 200;
-  const height =
-    windowElem instanceof HTMLElement ? windowElem.offsetHeight : 0;
+  let height = 0;
+  if (windowElem instanceof HTMLElement) {
+    // Avoid rounding away fractional CSS pixels for the height floor.
+    // Standalone SVG still needs the size before the wrapper's transform.
+    height = isSvgDoc(document)
+      ? windowElem.offsetHeight
+      : windowElem.getBoundingClientRect().height;
+  }
+
   return { width, height };
 }

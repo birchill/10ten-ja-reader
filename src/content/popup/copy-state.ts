@@ -30,3 +30,10 @@ export function getCopyMode(
 ): Extract<CopyState, { kind: 'active' }>['mode'] | 'n/a' {
   return state.kind !== 'inactive' ? state.mode : 'n/a';
 }
+
+export function hasCopyOverlay(state: CopyState): boolean {
+  return (
+    (state.kind === 'active' || state.kind === 'error') &&
+    (state.mode === 'touch' || state.mode === 'mouse')
+  );
+}
