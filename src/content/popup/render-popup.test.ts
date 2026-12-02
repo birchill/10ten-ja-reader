@@ -8,7 +8,7 @@ import type { TtsPlaybackHandle } from '../tts-playback-controller';
 
 import { removePopup } from './popup';
 import { renderPopup } from './render-popup';
-import type { ShowPopupOptions } from './show-popup';
+import { type ShowPopupOptions, showPopup } from './show-popup';
 import { TabBar } from './tabs';
 
 /**
@@ -124,6 +124,27 @@ it('skips a currency-only popup without exchange rates', () => {
     })?.shadowRoot?.querySelector('.content')?.textContent
   ).toContain('6.50');
 });
+
+it.each([
+  [{ kind: 'active', index: 0, mode: 'mouse' }, '500px'],
+  [{ kind: 'error', index: 0, mode: 'touch' }, '500px'],
+  [{ kind: 'active', index: 0, mode: 'keyboard' }, ''],
+] satisfies Array<[ShowPopupOptions['copyState'], string]>)(
+  'preserves the previous height only for a copy overlay (%j)',
+  (copyState, minHeight) => {
+    const result = showPopup(namesResult, {
+      ...options,
+      dictToShow: 'names',
+      positionMode: 0,
+      copyState,
+      previousHeight: 500,
+    });
+
+    expect(result?.popup.style.getPropertyValue('--tenten-min-height')).toBe(
+      minHeight
+    );
+  }
+);
 
 it.each(['top', 'none'] as const)(
   'renders one working close button with tab display "%s"',
