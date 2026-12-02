@@ -4,10 +4,11 @@ import { html } from '../../utils/builder';
 
 import { renderCross } from './icons';
 
-export function renderCloseButton(
+export function appendCloseButton(
+  container: HTMLElement,
   onClosePopup: () => void,
   closeShortcuts: ReadonlyArray<string>
-): HTMLElement {
+): void {
   const label = browser.i18n.getMessage('popup_close_label');
   const title = closeShortcuts.length
     ? `${label} (${closeShortcuts.join(' / ')})`
@@ -22,5 +23,5 @@ export function renderCloseButton(
     onClosePopup();
   };
 
-  return html('div', { class: 'close' }, closeButton);
+  container.append(closeButton);
 }
