@@ -1,5 +1,3 @@
-import type { VNode } from 'preact';
-
 import type { FontFace, FontSize } from '../../common/content-config-params';
 import { html } from '../../utils/builder';
 import { classes } from '../../utils/classes';
@@ -11,24 +9,24 @@ import type { DisplayMode } from '../popup-state';
 import { LookupPuckId } from '../puck';
 import type { QueryResult } from '../query';
 
+import { CopyOverlay } from './CopyOverlay/CopyOverlay';
 import { Expandable } from './Expandable';
 import { KanjiList } from './Kanji/KanjiList';
+import { MetadataContainer } from './Metadata/MetadataContainer';
+import { NameTable } from './Names/NameTable';
 import { WordTable } from './Words/WordTable';
 import { renderArrow } from './arrow';
-import { renderCloseButton } from './close';
-import { renderCopyOverlay } from './copy-overlay';
+import { appendCloseButton } from './close';
 import type { CopyState } from './copy-state';
 import { addFontStyles, removeFontStyles } from './font-styles';
-import { renderMetadata } from './metadata';
 import { mountPopupComponent, unmountPopupComponents } from './mount';
-import { renderNamesEntries } from './names';
 import { PopupOptionsProvider } from './options-context';
 import { getPopupContainer } from './popup-container';
 import popupStyles from './popup.css?inline';
 import type { ShowPopupOptions } from './show-popup';
-import { renderCopyDetails, renderUpdatingStatus } from './status';
+import { CopyDetails, UpdatingStatus, showCopyDetails } from './status';
 import { onHorizontalSwipe } from './swipe';
-import { renderTabBar, showWordsTab } from './tabs';
+import { TabBar, showWordsTab } from './tabs';
 
 export function renderPopup(
   result: QueryResult | undefined,
@@ -54,7 +52,8 @@ export function renderPopup(
     popupStyle: options.popupStyle,
   });
 
-  const contentContainer = html('div', { class: 'content thin-scrollbars' });
+  const resultToShow = result?.[options.dictToShow];
+  const { meta, fxData } = options;
 
   const hasResult = result && (result.words || result.kanji || result.names);
   const showTabs =
@@ -64,58 +63,10 @@ export function renderPopup(
     options.tabDisplay !== 'none';
 
   if (showTabs) {
-    const enabledTabs = {
-      words: showWordsTab(result, !!options.meta),
-      kanji: !!result?.kanji,
-      names: !!result?.names,
-    };
-
-    windowElem.append(
-      renderTabBar({
-        closeShortcuts: options.closeShortcuts,
-        displayMode: options.displayMode,
-        enabledTabs,
-        onClosePopup: options.onClosePopup,
-        onShowSettings: options.onShowSettings,
-        onSwitchDictionary: options.onSwitchDictionary,
-        onTogglePin: options.onTogglePin,
-        pinShortcuts: options.pinShortcuts,
-        selectedTab: options.dictToShow,
-      })
-    );
-
     windowElem.dataset.tabSide = options.tabDisplay || 'top';
-
-    onHorizontalSwipe(contentContainer, (direction) => {
-      options.onSwitchDictionary?.(direction === 'left' ? 'prev' : 'next');
-    });
   }
 
-  const overlayContainer = html('div', {
-    class: classes(
-      'tp:stacked tp:grow tp:overflow-hidden',
-      // Only the copy overlay should size the grid while it is open. Keep the
-      // blurred dictionary layer within the grid so its content can scroll
-      // independently when the selected entry is brought into view.
-      'tp:has-overlay:relative tp:has-overlay:min-h-0 tp:has-overlay:overflow-clip',
-      'tp:has-overlay:[&>:first-child]:absolute',
-      'tp:has-overlay:[&>:first-child]:inset-0',
-      'tp:has-overlay:[&>:first-child]:[grid-area:auto]',
-      'tp:has-overlay:[&>:first-child]:pointer-events-none',
-      'tp:has-overlay:[&>:first-child]:starting:blur-none',
-      'tp:has-overlay:[&>:first-child]:blur-[20px]',
-      'tp:has-overlay:[&>:first-child]:[transition:filter_0.3s_ease-in-out]'
-    ),
-    'data-type': 'overlay-container',
-  });
-  windowElem.append(overlayContainer);
-
-  const resultToShow = result?.[options.dictToShow];
-
-  // Content that we render with Preact once the content container is in the
-  // document (so that the expandable content can measure itself).
-  let content: VNode | undefined;
-
+  let content;
   const expandableProps = {
     expandShortcuts: options.expandShortcuts,
     isExpanded: options.isExpanded || !!result?.title,
@@ -141,18 +92,22 @@ export function renderPopup(
       break;
 
     case 'names':
-      contentContainer.append(
-        renderNamesEntries({
-          entries: resultToShow.data,
-          matchLen: resultToShow.matchLen,
-          more: resultToShow.more,
-          options: {
-            ...options,
-            // Hide the meta if we have already shown it on the words tab
-            meta: result?.words ? undefined : options.meta,
-          },
-          popupHost: host,
-        })
+      content = (
+        <div>
+          <NameTable
+            entries={resultToShow.data}
+            matchLen={resultToShow.matchLen}
+            more={resultToShow.more}
+            fxData={fxData}
+            preferredUnits={options.preferredUnits}
+            // Hide the meta if we have already shown it on the words tab.
+            meta={result?.words ? undefined : meta}
+            copyState={options.copyState}
+            onStartCopy={options.onStartCopy}
+            ttsPlayback={options.ttsPlayback}
+            playbackShortcuts={options.playbackShortcuts}
+          />
+        </div>
       );
       break;
 
@@ -183,50 +138,27 @@ export function renderPopup(
       break;
 
     default:
-      {
-        const { meta } = options;
-        if (!meta) {
-          return null;
-        }
-
-        const metadata = renderMetadata({
-          fxData: options.fxData,
-          preferredUnits: options.preferredUnits,
-          isCombinedResult: false,
-          matchLen: 0,
-          meta,
-          metaonly: true,
-          popupHost: host,
-        });
-        if (!metadata) {
-          return null;
-        }
-
-        contentContainer.append(metadata);
+      if (!meta || (meta.type === 'currency' && !fxData)) {
+        return null;
       }
+
+      content = (
+        <div>
+          <MetadataContainer
+            fxData={fxData}
+            preferredUnits={options.preferredUnits}
+            isCombinedResult={false}
+            matchLen={0}
+            meta={meta}
+            metaonly
+          />
+        </div>
+      );
       break;
   }
 
-  // Render the copy overlay if needed
-  if (showOverlay(options.copyState)) {
-    overlayContainer.append(
-      renderCopyOverlay({
-        copyState: options.copyState,
-        includeAllSenses: options.copy?.includeAllSenses !== false,
-        includeLessCommonHeadwords:
-          options.copy?.includeLessCommonHeadwords !== false,
-        includePartOfSpeech: options.copy?.includePartOfSpeech !== false,
-        kanjiReferences: options.kanjiReferences,
-        onCancelCopy: options.onCancelCopy,
-        onCopy: options.onCopy,
-        popupHost: host,
-        result: resultToShow ? result : undefined,
-        series: options.dictToShow,
-        showKanjiComponents: options.showKanjiComponents,
-        showRomaji: options.showRomaji,
-      })
-    );
-
+  const hasOverlay = showOverlay(options.copyState);
+  if (hasOverlay) {
     windowElem.dataset.hasOverlay = 'true';
   }
 
@@ -245,55 +177,121 @@ export function renderPopup(
       break;
   }
 
-  // Generate status bar contents
-  const copyDetails = renderCopyDetails({
-    copyNextKey: options.copyNextKey,
-    copyState: options.copyState,
-    series: resultToShow?.type || 'words',
+  const statusBar = showCopyDetails(options.copyState) ? (
+    <CopyDetails
+      copyNextKey={options.copyNextKey}
+      copyState={options.copyState}
+      series={resultToShow?.type || 'words'}
+    />
+  ) : hasResult && result.resultType === 'db-updating' ? (
+    <UpdatingStatus />
+  ) : null;
+
+  const contentContainer = <div class="content thin-scrollbars">{content}</div>;
+  const overlayContainer = (
+    <div
+      class={classes(
+        'tp:stacked tp:grow tp:overflow-hidden',
+        // Only the copy overlay should size the grid while it is open. Keep
+        // the blurred dictionary layer within the grid so its content can
+        // scroll independently when the selected entry is brought into view.
+        'tp:has-overlay:relative tp:has-overlay:min-h-0 tp:has-overlay:overflow-clip',
+        'tp:has-overlay:[&>:first-child]:absolute',
+        'tp:has-overlay:[&>:first-child]:inset-0',
+        'tp:has-overlay:[&>:first-child]:[grid-area:auto]',
+        'tp:has-overlay:[&>:first-child]:pointer-events-none',
+        'tp:has-overlay:[&>:first-child]:starting:blur-none',
+        'tp:has-overlay:[&>:first-child]:blur-[20px]',
+        'tp:has-overlay:[&>:first-child]:[transition:filter_0.3s_ease-in-out]'
+      )}
+      data-type="overlay-container"
+    >
+      {statusBar ? (
+        <div class="status-bar-wrapper">
+          {contentContainer}
+          {statusBar}
+        </div>
+      ) : (
+        contentContainer
+      )}
+      {hasOverlay && (
+        <div class="tp:flex">
+          <CopyOverlay
+            copyState={options.copyState}
+            includeAllSenses={options.copy?.includeAllSenses !== false}
+            includeLessCommonHeadwords={
+              options.copy?.includeLessCommonHeadwords !== false
+            }
+            includePartOfSpeech={options.copy?.includePartOfSpeech !== false}
+            kanjiReferences={options.kanjiReferences}
+            onCancelCopy={options.onCancelCopy}
+            onCopy={options.onCopy}
+            result={resultToShow ? result : undefined}
+            series={options.dictToShow}
+            showKanjiComponents={options.showKanjiComponents}
+            showRomaji={options.showRomaji}
+          />
+        </div>
+      )}
+    </div>
+  );
+
+  const { onClosePopup, closeShortcuts } = options;
+
+  // The window is already in the document so Expandable can measure its
+  // content before showPopup measures and positions the whole window.
+  mountPopupComponent({
+    popupHost: host,
+    container: windowElem,
+    vnode: (
+      <PopupOptionsProvider
+        fontSize={options.fontSize}
+        interactive={options.interactive}
+      >
+        {showTabs && (
+          <TabBar
+            closeShortcuts={closeShortcuts}
+            displayMode={options.displayMode}
+            enabledTabs={{
+              words: showWordsTab(result, !!meta),
+              kanji: !!result.kanji,
+              names: !!result.names,
+            }}
+            onClosePopup={onClosePopup}
+            onShowSettings={options.onShowSettings}
+            onSwitchDictionary={options.onSwitchDictionary}
+            onTogglePin={options.onTogglePin}
+            pinShortcuts={options.pinShortcuts}
+            selectedTab={options.dictToShow}
+          />
+        )}
+        {!showTabs && onClosePopup ? (
+          <div class="close-button-wrapper">
+            {overlayContainer}
+            <div
+              class="close"
+              ref={(element) => {
+                if (element) {
+                  appendCloseButton(
+                    element,
+                    onClosePopup,
+                    closeShortcuts || []
+                  );
+                }
+              }}
+            />
+          </div>
+        ) : (
+          overlayContainer
+        )}
+      </PopupOptionsProvider>
+    ),
   });
 
-  let statusBar: HTMLElement | null = null;
-  if (copyDetails) {
-    statusBar = copyDetails;
-  } else if (hasResult && result?.resultType === 'db-updating') {
-    statusBar = renderUpdatingStatus();
-  }
-
-  let contentWrapper = contentContainer;
-  if (statusBar) {
-    contentWrapper = html(
-      'div',
-      { class: 'status-bar-wrapper' },
-      contentContainer,
-      statusBar
-    );
-  }
-
-  if (!showTabs && options.onClosePopup) {
-    windowElem.append(
-      html(
-        'div',
-        { class: 'close-button-wrapper' },
-        overlayContainer,
-        renderCloseButton(options.onClosePopup, options.closeShortcuts || [])
-      )
-    );
-  }
-
-  overlayContainer.insertBefore(contentWrapper, overlayContainer.firstChild);
-
-  // Render the Preact content.
-  //
-  // We need to do this _after_ adding the content container to the document
-  // since the expandable content measures itself as part of rendering (in order
-  // to work out where to collapse it).
-  if (content) {
-    mountPopupComponent({
-      popupHost: host,
-      container: contentContainer,
-      vnode: (
-        <PopupOptionsProvider {...options}>{content}</PopupOptionsProvider>
-      ),
+  const contentElement = windowElem.querySelector<HTMLElement>('.content')!;
+  if (showTabs) {
+    onHorizontalSwipe(contentElement, (direction) => {
+      options.onSwitchDictionary?.(direction === 'left' ? 'prev' : 'next');
     });
   }
 
@@ -303,8 +301,8 @@ export function renderPopup(
   // otherwise we won't know if it's in view or not.
   requestAnimationFrame(() => {
     const selectedElem =
-      contentContainer.querySelector('[data-type="expandable"] .-selected') ||
-      contentContainer.querySelector('.-flash');
+      contentElement.querySelector('[data-type="expandable"] .-selected') ||
+      contentElement.querySelector('.-flash');
     selectedElem?.scrollIntoView({ block: 'nearest' });
   });
 

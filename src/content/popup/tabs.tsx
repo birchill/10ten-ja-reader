@@ -8,7 +8,7 @@ import { getFirefoxMajorVersion, isFenix } from '../../utils/ua-utils';
 import type { DisplayMode } from '../popup-state';
 import type { QueryResult } from '../query';
 
-import { renderCloseButton } from './close';
+import { appendCloseButton } from './close';
 import {
   renderBook,
   renderCog,
@@ -18,17 +18,7 @@ import {
 } from './icons';
 import { getLangTag } from './lang-tag';
 
-export function renderTabBar({
-  closeShortcuts,
-  displayMode,
-  enabledTabs,
-  onClosePopup,
-  onShowSettings,
-  onSwitchDictionary,
-  onTogglePin,
-  pinShortcuts,
-  selectedTab,
-}: {
+type TabBarProps = {
   closeShortcuts?: ReadonlyArray<string>;
   displayMode: DisplayMode;
   enabledTabs: Record<MajorDataSeries, boolean>;
@@ -38,12 +28,41 @@ export function renderTabBar({
   onTogglePin?: () => void;
   pinShortcuts?: ReadonlyArray<string>;
   selectedTab: MajorDataSeries;
-}): HTMLElement {
-  const tabBar = html('div', { class: 'tab-bar', lang: getLangTag() });
+};
 
-  tabBar.addEventListener('pointerup', () => {
-    // Dummy event to make Safari not eat clicks on the child links / buttons.
-  });
+export function TabBar(props: TabBarProps) {
+  // Populate the legacy controls before Expandable measures the popup.
+  return (
+    <div
+      class="tab-bar"
+      lang={getLangTag()}
+      onPointerUp={() => {
+        // Dummy event to make Safari not eat clicks on the child links / buttons.
+      }}
+      ref={(element) => {
+        if (element) {
+          populateTabBar(element, props);
+        }
+      }}
+    />
+  );
+}
+
+function populateTabBar(
+  tabBar: HTMLElement,
+  {
+    closeShortcuts,
+    displayMode,
+    enabledTabs,
+    onClosePopup,
+    onShowSettings,
+    onSwitchDictionary,
+    onTogglePin,
+    pinShortcuts,
+    selectedTab,
+  }: TabBarProps
+): void {
+  tabBar.replaceChildren();
 
   const list = html('ul', { class: 'tabs' });
 
@@ -105,10 +124,10 @@ export function renderTabBar({
   }
 
   if (onClosePopup) {
-    tabBar.append(renderCloseButton(onClosePopup, closeShortcuts || []));
+    const close = html('div', { class: 'close' });
+    appendCloseButton(close, onClosePopup, closeShortcuts || []);
+    tabBar.append(close);
   }
-
-  return tabBar;
 }
 
 function renderPinButton(
