@@ -227,7 +227,7 @@ export function renderPopup(
         contentContainer
       )}
       {hasOverlay && (
-        <div class="tp:flex">
+        <div class="tp:flex tp:min-h-0">
           <CopyOverlay
             copyState={options.copyState}
             includeAllSenses={options.copy?.includeAllSenses !== false}
