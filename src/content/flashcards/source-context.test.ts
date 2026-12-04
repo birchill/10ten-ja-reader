@@ -65,6 +65,7 @@ describe('buildSourceContext', () => {
       expect(result.sentence).toEqual({
         text: '彼は「行こう。」と言った、今日は晴れです！',
         offset: 16,
+        truncated: false,
       });
     });
 
@@ -82,7 +83,11 @@ describe('buildSourceContext', () => {
         2
       );
 
-      expect(result.sentence).toEqual({ text: expected, offset: 0 });
+      expect(result.sentence).toEqual({
+        text: expected,
+        offset: 0,
+        truncated: false,
+      });
     });
 
     it('includes closing quotes and brackets after a terminator', () => {
@@ -95,7 +100,11 @@ describe('buildSourceContext', () => {
         2
       );
 
-      expect(result.sentence).toEqual({ text: '『本当？』', offset: 1 });
+      expect(result.sentence).toEqual({
+        text: '『本当？』',
+        offset: 1,
+        truncated: false,
+      });
     });
 
     it('continues past a quotation followed by と or って', () => {
@@ -111,6 +120,7 @@ describe('buildSourceContext', () => {
       expect(result.sentence).toEqual({
         text: '「行こう。」と彼は言い、「うん！」って答えた。',
         offset: 19,
+        truncated: false,
       });
     });
 
@@ -127,6 +137,7 @@ describe('buildSourceContext', () => {
       expect(result.sentence).toEqual({
         text: '円周率は3.14で、example.comにも載っている。',
         offset: 23,
+        truncated: false,
       });
     });
 
@@ -140,7 +151,11 @@ describe('buildSourceContext', () => {
         1
       );
 
-      expect(result.sentence).toEqual({ text: '二行目の文', offset: 4 });
+      expect(result.sentence).toEqual({
+        text: '二行目の文',
+        offset: 4,
+        truncated: false,
+      });
     });
 
     it('measures the offset within ruby base text', () => {
@@ -159,6 +174,7 @@ describe('buildSourceContext', () => {
       expect(result.sentence).toEqual({
         text: '今日は漢字を学ぶ。',
         offset: 4,
+        truncated: false,
       });
     });
 
@@ -179,6 +195,7 @@ describe('buildSourceContext', () => {
       expect(result.sentence).toEqual({
         text: '今日はかんじを学ぶ。',
         offset: 5,
+        truncated: false,
       });
     });
 
@@ -188,7 +205,11 @@ describe('buildSourceContext', () => {
         3
       );
 
-      expect(result.sentence).toEqual({ text: '日本語です。', offset: 0 });
+      expect(result.sentence).toEqual({
+        text: '日本語です。',
+        offset: 0,
+        truncated: false,
+      });
     });
 
     it('cuts a long sentence to a window around the word', () => {
@@ -205,6 +226,7 @@ describe('buildSourceContext', () => {
           '単語' +
           'い'.repeat(MAX_SOURCE_SENTENCE_LENGTH / 2 - 2),
         offset: MAX_SOURCE_SENTENCE_LENGTH / 2,
+        truncated: true,
       });
     });
 
@@ -221,6 +243,39 @@ describe('buildSourceContext', () => {
       expect(result.sentence.text).toHaveLength(MAX_SOURCE_SENTENCE_LENGTH);
       expect(result.sentence.text.startsWith('あ単語')).toBe(true);
       expect(result.sentence.offset).toBe(1);
+      expect(result.sentence.truncated).toBe(true);
+    });
+
+    it('is not truncated when a sentence exactly fits the cap', () => {
+      const sentence = '単' + 'い'.repeat(MAX_SOURCE_SENTENCE_LENGTH - 1);
+      const result = buildSourceContext(
+        {
+          prelude: ['前の文。'],
+          source: [sentence, SOURCE_CONTEXT_BREAK, '次の行'],
+          sourceOffset: 0,
+        },
+        1
+      );
+
+      expect(result.sentence).toEqual({
+        text: sentence,
+        offset: 0,
+        truncated: false,
+      });
+    });
+
+    it('is truncated when a sentence runs one past the cap', () => {
+      const sentence = '単' + 'い'.repeat(MAX_SOURCE_SENTENCE_LENGTH);
+      const result = buildSourceContext(
+        { prelude: ['前の文。'], source: [sentence], sourceOffset: 0 },
+        1
+      );
+
+      expect(result.sentence).toEqual({
+        text: sentence.slice(0, MAX_SOURCE_SENTENCE_LENGTH),
+        offset: 0,
+        truncated: true,
+      });
     });
 
     it('does not split a surrogate pair when cutting', () => {

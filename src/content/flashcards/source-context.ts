@@ -55,6 +55,12 @@ export type SourceSentence = {
    * Where the looked-up text starts within `text`, in UTF-16 code units.
    */
   offset: number;
+
+  /**
+   * True if the sentence was cut to MAX_SOURCE_SENTENCE_LENGTH, so `text` is
+   * only part of it.
+   */
+  truncated: boolean;
 };
 
 /**
@@ -273,21 +279,32 @@ function extractSentence(rawContext: RawSourceContext): SourceSentence {
     text.length
   );
 
-  let start = findSentenceStart(
-    text,
-    wordStart,
-    Math.max(0, wordStart - MAX_SOURCE_SENTENCE_LENGTH)
+  // Only scan as far as the cap could reach. If we find no boundary within
+  // that range, the sentence carries on past it unless the text ends there.
+  const startLimit = Math.max(0, wordStart - MAX_SOURCE_SENTENCE_LENGTH);
+  const endLimit = Math.min(
+    text.length,
+    wordStart + MAX_SOURCE_SENTENCE_LENGTH
   );
-  let end = findSentenceEnd(
+  const foundStart = findSentenceStart(text, wordStart, startLimit);
+  let start = foundStart ?? startLimit;
+  // Scan one past the cap so that a break right at the cap still counts as
+  // the end of a sentence that exactly fits.
+  const foundEnd = findSentenceEnd(
     text,
     start,
     wordStart,
-    Math.min(text.length, wordStart + MAX_SOURCE_SENTENCE_LENGTH)
+    Math.min(text.length, endLimit + 1)
   );
+  let end = foundEnd ?? endLimit;
+  let truncated =
+    (foundStart === null && startLimit > 0) ||
+    (foundEnd === null && endLimit < text.length);
 
   // Cut a long sentence to a window that gives the text before the word up to
   // half the length and the text after it the rest.
   if (end - start > MAX_SOURCE_SENTENCE_LENGTH) {
+    truncated = true;
     start = Math.max(
       start,
       Math.min(
@@ -315,7 +332,7 @@ function extractSentence(rawContext: RawSourceContext): SourceSentence {
     end--;
   }
 
-  return { text: text.slice(start, end), offset: wordStart - start };
+  return { text: text.slice(start, end), offset: wordStart - start, truncated };
 }
 
 function flattenParts(
@@ -333,13 +350,13 @@ function flattenParts(
 
 /**
  * Returns the end of the nearest sentence boundary at or before `wordStart`,
- * or `limit` if there is none between `limit` and `wordStart`.
+ * or null if there is none between `limit` and `wordStart`.
  */
 function findSentenceStart(
   text: string,
   wordStart: number,
   limit: number
-): number {
+): number | null {
   for (let i = wordStart - 1; i >= limit; i--) {
     const char = text[i]!;
     if (char === SOURCE_CONTEXT_BREAK) {
@@ -356,19 +373,19 @@ function findSentenceStart(
     }
   }
 
-  return limit;
+  return null;
 }
 
 /**
  * Returns the end of the first sentence boundary that ends after `wordStart`,
- * or `limit` if there is none before `limit`.
+ * or null if there is none before `limit`.
  */
 function findSentenceEnd(
   text: string,
   sentenceStart: number,
   wordStart: number,
   limit: number
-): number {
+): number | null {
   // Start from the sentence start rather than `wordStart` in case the word
   // starts partway through a boundary, e.g. on the 」 of 。」.
   for (let i = sentenceStart; i < limit; i++) {
@@ -385,7 +402,7 @@ function findSentenceEnd(
     }
   }
 
-  return limit;
+  return null;
 }
 
 /**
