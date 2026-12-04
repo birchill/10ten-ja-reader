@@ -57,11 +57,21 @@ export type SourceSentence = {
   offset: number;
 
   /**
-   * True if the sentence was cut to MAX_SOURCE_SENTENCE_LENGTH, so `text` is
-   * only part of it.
+   * Which side of the looked-up text, if any, lost part of the sentence when we
+   * cut it to MAX_SOURCE_SENTENCE_LENGTH.
    */
-  truncated: boolean;
+  truncated: SentenceTruncation;
 };
+
+/**
+ * Where a sentence was cut to MAX_SOURCE_SENTENCE_LENGTH.
+ *
+ * - 'none': `text` is the whole sentence.
+ * - 'start': text before the looked-up text was cut off.
+ * - 'end': text after the looked-up text was cut off.
+ * - 'both': text on both sides was cut off.
+ */
+export type SentenceTruncation = 'none' | 'start' | 'end' | 'both';
 
 /**
  * The source context as collected from the DOM, before we extract the sentence
@@ -303,14 +313,18 @@ function extractSentence(rawContext: RawSourceContext): SourceSentence {
     Math.min(text.length, endLimit + 1)
   );
   let end = foundEnd ?? endLimit;
-  let truncated =
-    (foundStart === null && startLimit > 0) ||
-    (foundEnd === null && endLimit < text.length);
+  // A sentence that starts at the word can reach the end limit without being
+  // over the cap, so the window below wouldn't notice that we cut its end.
+  // There's no such case for the start: with no start boundary in reach, the
+  // sentence is over the cap and the window always cuts the start.
+  let cutStart = false;
+  let cutEnd = foundEnd === null && endLimit < text.length;
 
   // Cut a long sentence to a window that gives the text before the word up to
   // half the length and the text after it the rest.
   if (end - start > MAX_SOURCE_SENTENCE_LENGTH) {
-    truncated = true;
+    const sentenceStart = start;
+    const sentenceEnd = end;
     start = Math.max(
       start,
       Math.min(
@@ -327,6 +341,9 @@ function extractSentence(rawContext: RawSourceContext): SourceSentence {
     if (isHighSurrogate(text.charCodeAt(end - 1))) {
       end--;
     }
+
+    cutStart = start > sentenceStart;
+    cutEnd ||= end < sentenceEnd;
   }
 
   // Trim whitespace. The looked-up text never starts with whitespace so this
@@ -338,7 +355,24 @@ function extractSentence(rawContext: RawSourceContext): SourceSentence {
     end--;
   }
 
-  return { text: text.slice(start, end), offset: wordStart - start, truncated };
+  return {
+    text: text.slice(start, end),
+    offset: wordStart - start,
+    truncated: toSentenceTruncation(cutStart, cutEnd),
+  };
+}
+
+function toSentenceTruncation(
+  cutStart: boolean,
+  cutEnd: boolean
+): SentenceTruncation {
+  if (cutStart && cutEnd) {
+    return 'both';
+  }
+  if (cutStart) {
+    return 'start';
+  }
+  return cutEnd ? 'end' : 'none';
 }
 
 function flattenParts(
