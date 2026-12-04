@@ -262,13 +262,19 @@ function trimSourceByMaxLength(
 /**
  * The longest sentence we return, in UTF-16 code units.
  *
- * This matches the 10ten Web search API, which rejects a query longer than 1024
- * codepoints. See MAX_QUERY_CHARS in birchill/10ten-data, src/api/src/query.rs.
+ * The 10ten Web search API rejects a query longer than 1024 codepoints. See
+ * MAX_QUERY_CHARS in birchill/10ten-data, src/api/src/query.rs.
+ *
+ * The API sits behind CloudFront, though, and CloudFront's URL limit is 8,192
+ * bytes (per the AWS docs; we haven't tested it). Each Japanese character
+ * takes 9 bytes once percent-encoded, so a Japanese query tops out at about 900
+ * characters. 800 leaves headroom for the rest of the URL.
+ *
  * A UTF-16 length is never less than the codepoint count, so a sentence within
- * this cap always fits. The cap only matters for text without terminators, such
- * as a long list.
+ * this cap also fits the API's limit. The cap only matters for text without
+ * terminators, such as a long list.
  */
-export const MAX_SOURCE_SENTENCE_LENGTH = 1024;
+export const MAX_SOURCE_SENTENCE_LENGTH = 800;
 
 function extractSentence(rawContext: RawSourceContext): SourceSentence {
   const { inTranscription = false } = rawContext;
