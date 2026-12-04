@@ -9,6 +9,7 @@ import { normalizeContext } from '../utils/normalize';
 
 import {
   type RawSourceContext,
+  SOURCE_CONTEXT_BREAK,
   type SourceContext,
   type SourceRuby,
   buildSourceContext,
@@ -120,9 +121,13 @@ export function scanText({
     sourceOffset: 0,
   };
 
+  // The prelude and source builders share one tracker since a block can open
+  // in the prelude and close in the source.
+  const breakTracker = new BreakTracker();
   const preludeBuilder = new SourceContextBuilder(
     sourceContext.prelude,
-    rtLevel
+    rtLevel,
+    breakTracker
   );
 
   do {
@@ -178,6 +183,11 @@ export function scanText({
     return null;
   }
 
+  // Record any break before the start node in the prelude. Otherwise the
+  // source builder would put it at the start of the source, ahead of the text
+  // that `sourceOffset` counts from.
+  preludeBuilder.addBreakIfNeeded(node);
+
   // If we are in the same ruby as our prelude context, then inherit that
   // context.
   let sourceBuilder: SourceContextBuilder;
@@ -194,13 +204,21 @@ export function scanText({
   } else if (rubyElement) {
     preludeBuilder.flush();
     sourceContext.sourceOffset = offset;
-    sourceBuilder = new SourceContextBuilder(sourceContext.source, rtLevel);
+    sourceBuilder = new SourceContextBuilder(
+      sourceContext.source,
+      rtLevel,
+      breakTracker
+    );
   } else {
     preludeBuilder.flush();
     if (offset > 0) {
       preludeBuilder.add(new Text(node.data.substring(0, offset)));
     }
-    sourceBuilder = new SourceContextBuilder(sourceContext.source, rtLevel);
+    sourceBuilder = new SourceContextBuilder(
+      sourceContext.source,
+      rtLevel,
+      breakTracker
+    );
   }
 
   const result: ScanTextResult = {
@@ -535,9 +553,52 @@ function getOutermostRuby(node: Node): HTMLElement | null {
 //
 // ----------------------------------------------------------------------------
 
+/**
+ * Detects where the source context crosses a block boundary or a line break,
+ * so that we can avoid running a sentence across them.
+ */
+class BreakTracker {
+  #openBlocks: Array<Element> = [];
+
+  /**
+   * Returns true if visiting `node` crosses a break since the previous node.
+   *
+   * Nodes must be visited in document order.
+   */
+  crossesBreak(node: Node): boolean {
+    // A NodeIterator only visits the start of an element so we detect the end
+    // of a block when we reach a node outside of it.
+    let crossed = false;
+    while (
+      this.#openBlocks.length &&
+      !this.#openBlocks.at(-1)!.contains(node)
+    ) {
+      this.#openBlocks.pop();
+      crossed = true;
+    }
+
+    if (node.nodeType !== Node.ELEMENT_NODE) {
+      return crossed;
+    }
+
+    const element = node as Element;
+    if (element.tagName === 'BR') {
+      return crossed || element.checkVisibility();
+    }
+
+    if (isBlockBoundary(element)) {
+      this.#openBlocks.push(element);
+      return true;
+    }
+
+    return crossed;
+  }
+}
+
 class SourceContextBuilder {
   #target: Array<string | SourceRuby> = [];
   #preferredRtLevel: number;
+  #breakTracker: BreakTracker;
 
   // Track our ruby state
   #rubyContext: {
@@ -547,16 +608,25 @@ class SourceContextBuilder {
     rtLevel: number;
   } | null = null;
 
-  constructor(target: Array<string | SourceRuby>, rtLevel: number) {
+  constructor(
+    target: Array<string | SourceRuby>,
+    rtLevel: number,
+    breakTracker: BreakTracker
+  ) {
     this.#target = target;
     this.#preferredRtLevel = rtLevel;
+    this.#breakTracker = breakTracker;
   }
 
   static InheritExistingRubyContext(
     target: Array<string | SourceRuby>,
     other: SourceContextBuilder
   ) {
-    const result = new SourceContextBuilder(target, other.#preferredRtLevel);
+    const result = new SourceContextBuilder(
+      target,
+      other.#preferredRtLevel,
+      other.#breakTracker
+    );
     result.#rubyContext = other.#rubyContext;
     other.#rubyContext = null;
     return result;
@@ -570,6 +640,8 @@ class SourceContextBuilder {
   }
 
   add(node: Node, offset: number = 0) {
+    this.addBreakIfNeeded(node);
+
     if (node.nodeType === Node.ELEMENT_NODE) {
       if (
         this.#rubyContext &&
@@ -657,6 +729,25 @@ class SourceContextBuilder {
     } else {
       this.#rubyContext.ruby.transcription.push(textContent);
       this.#rubyContext.rtElement = rtElement;
+    }
+  }
+
+  addBreakIfNeeded(node: Node) {
+    // Skip the detached Text node we create for the text before the start
+    // offset. It isn't inside any block so it would look like a block end.
+    if (!node.parentNode) {
+      return;
+    }
+
+    // Leave the inside of a ruby alone. Breaks there are unlikely and pushing
+    // one would split the ruby into separate parts.
+    if (this.#rubyContext?.rubyElement.contains(node)) {
+      return;
+    }
+
+    if (this.#breakTracker.crossesBreak(node)) {
+      this.flush();
+      this.#target.push(SOURCE_CONTEXT_BREAK);
     }
   }
 
