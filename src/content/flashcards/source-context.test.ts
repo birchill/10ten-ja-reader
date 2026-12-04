@@ -192,8 +192,8 @@ describe('buildSourceContext', () => {
     });
 
     it('cuts a long sentence to a window around the word', () => {
-      const before = 'あ'.repeat(300);
-      const after = 'い'.repeat(300);
+      const before = 'あ'.repeat(MAX_SOURCE_SENTENCE_LENGTH);
+      const after = 'い'.repeat(MAX_SOURCE_SENTENCE_LENGTH);
       const result = buildSourceContext(
         { prelude: [before], source: ['単語' + after], sourceOffset: 0 },
         2
@@ -212,7 +212,7 @@ describe('buildSourceContext', () => {
       const result = buildSourceContext(
         {
           prelude: ['前の文。あ'],
-          source: ['単語' + 'い'.repeat(300)],
+          source: ['単語' + 'い'.repeat(MAX_SOURCE_SENTENCE_LENGTH + 100)],
           sourceOffset: 0,
         },
         2
@@ -224,20 +224,22 @@ describe('buildSourceContext', () => {
     });
 
     it('does not split a surrogate pair when cutting', () => {
-      // 𠮷 is two UTF-16 code units, so the window start lands on its second
-      // half when the word has an odd number of code units before it.
+      // 𠮷 is two UTF-16 code units. The trailing あ puts the word at an odd
+      // index, so the window starts on the second half of a 𠮷 and ends on the
+      // first half of one.
       const result = buildSourceContext(
         {
-          prelude: ['あ' + '𠮷'.repeat(200)],
-          source: ['単語'],
+          prelude: ['𠮷'.repeat(MAX_SOURCE_SENTENCE_LENGTH) + 'あ'],
+          source: ['単' + '𠮷'.repeat(MAX_SOURCE_SENTENCE_LENGTH)],
           sourceOffset: 0,
         },
-        2
+        1
       );
 
       const { text, offset } = result.sentence;
       expect(text.codePointAt(0)).toBe('𠮷'.codePointAt(0));
-      expect(text.slice(offset)).toBe('単語');
+      expect(text.codePointAt(text.length - 2)).toBe('𠮷'.codePointAt(0));
+      expect(text.slice(offset, offset + 1)).toBe('単');
     });
   });
 });

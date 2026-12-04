@@ -256,11 +256,13 @@ function trimSourceByMaxLength(
 /**
  * The longest sentence we return, in UTF-16 code units.
  *
- * Most Japanese sentences are well under 100 characters. The cap keeps text
- * without any terminators (e.g. a long list or a run of tags) from producing
- * an unusable lookup.
+ * This matches the 10ten Web search API, which rejects a query longer than 1024
+ * codepoints. See MAX_QUERY_CHARS in birchill/10ten-data, src/api/src/query.rs.
+ * A UTF-16 length is never less than the codepoint count, so a sentence within
+ * this cap always fits. The cap only matters for text without terminators, such
+ * as a long list.
  */
-export const MAX_SOURCE_SENTENCE_LENGTH = 200;
+export const MAX_SOURCE_SENTENCE_LENGTH = 1024;
 
 function extractSentence(rawContext: RawSourceContext): SourceSentence {
   const { inTranscription = false } = rawContext;
