@@ -95,6 +95,7 @@ describe('scanText', () => {
       expect(result?.sourceContext?.sentence).toEqual({
         text: '本文の文',
         offset: 0,
+        truncated: 'none',
       });
       // The flashcard context still runs across the blocks.
       expect(result?.sourceContext?.prelude).toEqual(['見出し段落です']);
@@ -106,10 +107,12 @@ describe('scanText', () => {
       expect(scanFrom('二行目', 1)?.sourceContext?.sentence).toEqual({
         text: '二行目の文',
         offset: 1,
+        truncated: 'none',
       });
       expect(scanFrom('一行目')?.sourceContext?.sentence).toEqual({
         text: '一行目です',
         offset: 0,
+        truncated: 'none',
       });
     });
 
@@ -120,6 +123,7 @@ describe('scanText', () => {
       expect(scanFrom('同じ')?.sourceContext?.sentence).toEqual({
         text: '一行目と同じ文です。',
         offset: 4,
+        truncated: 'none',
       });
     });
 
@@ -130,10 +134,12 @@ describe('scanText', () => {
       expect(scanFrom('字')?.sourceContext?.sentence).toEqual({
         text: '今日は漢字を勉強する。',
         offset: 4,
+        truncated: 'none',
       });
       expect(scanFrom('を勉強')?.sourceContext?.sentence).toEqual({
         text: '今日は漢字を勉強する。',
         offset: 5,
+        truncated: 'none',
       });
     });
 
@@ -144,6 +150,7 @@ describe('scanText', () => {
       expect(scanFrom('じ')?.sourceContext?.sentence).toEqual({
         text: '今日はかんじを勉強する。',
         offset: 5,
+        truncated: 'none',
       });
     });
   });

@@ -183,9 +183,9 @@ export function scanText({
     return null;
   }
 
-  // Record any break before the start node in the prelude. Otherwise the
-  // source builder would put it at the start of the source, ahead of the text
-  // that `sourceOffset` counts from.
+  // Add any break before the start node to the prelude. If the source builder
+  // added it, the source would start with the break. Then `sourceOffset` would
+  // be off by one.
   preludeBuilder.addBreakIfNeeded(node);
 
   // If we are in the same ruby as our prelude context, then inherit that
@@ -561,9 +561,11 @@ class BreakTracker {
   #openBlocks: Array<Element> = [];
 
   /**
-   * Returns true if visiting `node` crosses a break since the previous node.
+   * Returns true if a visible block ended since the previous node. Also returns
+   * true if `node` is a visible <br> or a visible block element.
    *
-   * Nodes must be visited in document order.
+   * Pass nodes in document order, because the tracker remembers which blocks
+   * are open between calls.
    */
   crossesBreak(node: Node): boolean {
     // A NodeIterator only visits the start of an element so we detect the end
@@ -739,8 +741,8 @@ class SourceContextBuilder {
       return;
     }
 
-    // Leave the inside of a ruby alone. Breaks there are unlikely and pushing
-    // one would split the ruby into separate parts.
+    // Don't add a break inside a ruby. Breaks there are rare. Adding one would
+    // split the ruby into separate parts.
     if (this.#rubyContext?.rubyElement.contains(node)) {
       return;
     }

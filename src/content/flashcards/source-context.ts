@@ -32,10 +32,14 @@ export type SourceContext = {
   inTranscription?: boolean;
 
   /**
-   * The whole sentence around the source text.
+   * The whole sentence around the looked-up text.
    *
-   * Unlike `prelude` and `source`, which stop at the nearest clause-ending
-   * punctuation for flashcards, this spans the full sentence.
+   * `prelude` and `source` hold shorter flashcard context. They stop at the
+   * first sentence-ending mark, such as 。, and keep about 40 characters on
+   * each side of the word.
+   *
+   * This field follows the sentence to its real end, so 「行こう。」と言った
+   * stays whole. It holds at most MAX_SOURCE_SENTENCE_LENGTH code units.
    */
   sentence: SourceSentence;
 };
@@ -44,10 +48,12 @@ export type SourceSentence = {
   /**
    * The sentence as plain text.
    *
-   * Ruby is flattened to its base text, or to its transcription when
-   * `inTranscription` is true, so that `text` reads the same way as the
-   * looked-up text. A sentence longer than MAX_SOURCE_SENTENCE_LENGTH is cut to
-   * a window around the looked-up text.
+   * Each ruby becomes its base text, or its transcription when
+   * `SourceContext.inTranscription` is true. That way `text` contains the
+   * looked-up text exactly as it was scanned.
+   *
+   * We cut a sentence longer than MAX_SOURCE_SENTENCE_LENGTH down to the part
+   * around the looked-up text. `truncated` says which side we cut.
    */
   text: string;
 
@@ -55,7 +61,23 @@ export type SourceSentence = {
    * Where the looked-up text starts within `text`, in UTF-16 code units.
    */
   offset: number;
+
+  /**
+   * Which side of the looked-up text, if any, lost part of the sentence when we
+   * cut it to MAX_SOURCE_SENTENCE_LENGTH.
+   */
+  truncated: SentenceTruncation;
 };
+
+/**
+ * Where a sentence was cut to MAX_SOURCE_SENTENCE_LENGTH.
+ *
+ * - 'none': `text` is the whole sentence.
+ * - 'start': text before the looked-up text was cut off.
+ * - 'end': text after the looked-up text was cut off.
+ * - 'both': text on both sides was cut off.
+ */
+export type SentenceTruncation = 'none' | 'start' | 'end' | 'both';
 
 /**
  * The source context as collected from the DOM, before we extract the sentence
@@ -90,12 +112,13 @@ export function buildSourceContext(
   rawContext: RawSourceContext,
   textLen: number
 ): SourceContext {
-  // Extract the sentence before trimming since trimming stops at the nearest
-  // clause and drops the break markers.
+  // Extract the sentence before the steps below trim the context. Those steps
+  // drop the break markers, which the sentence needs to find its ends. They
+  // also cut the text to a short flashcard excerpt.
   const sentence = extractSentence(rawContext);
 
-  // Drop break markers so that the flashcard context is the same as before we
-  // started recording them.
+  // The flashcard context doesn't stop at blocks or line breaks, so drop the
+  // break markers.
   let prelude = rawContext.prelude.filter(
     (part) => part !== SOURCE_CONTEXT_BREAK
   );
@@ -256,9 +279,9 @@ function trimSourceByMaxLength(
 /**
  * The longest sentence we return, in UTF-16 code units.
  *
- * Most Japanese sentences are well under 100 characters. The cap keeps text
- * without any terminators (e.g. a long list or a run of tags) from producing
- * an unusable lookup.
+ * Real sentences rarely reach this length. So this cap mostly limits text
+ * with no sentence end, such as a long list. A short cap also keeps the result
+ * usable as a search query or an on-page highlight.
  */
 export const MAX_SOURCE_SENTENCE_LENGTH = 200;
 
@@ -271,21 +294,44 @@ function extractSentence(rawContext: RawSourceContext): SourceSentence {
     text.length
   );
 
-  let start = findSentenceStart(
-    text,
-    wordStart,
-    Math.max(0, wordStart - MAX_SOURCE_SENTENCE_LENGTH)
+  // Scan at most MAX_SOURCE_SENTENCE_LENGTH code units on each side of the
+  // word. If a side has no boundary in that range, the range edge becomes the
+  // sentence edge. That edge is either the end of the text or a cut.
+  const startLimit = Math.max(0, wordStart - MAX_SOURCE_SENTENCE_LENGTH);
+  const endLimit = Math.min(
+    text.length,
+    wordStart + MAX_SOURCE_SENTENCE_LENGTH
   );
-  let end = findSentenceEnd(
+  const foundStart = findSentenceStart(text, wordStart, startLimit);
+  let start = foundStart ?? startLimit;
+  // Scan one code unit past `endLimit`. A sentence that starts at the word can
+  // fill the cap exactly, with its break marker at `endLimit`. Finding that
+  // marker stops us from marking the end as cut.
+  const foundEnd = findSentenceEnd(
     text,
     start,
     wordStart,
-    Math.min(text.length, wordStart + MAX_SOURCE_SENTENCE_LENGTH)
+    Math.min(text.length, endLimit + 1)
   );
+  let end = foundEnd ?? endLimit;
+  // A side with no boundary in range is cut, unless the range reaches the edge
+  // of the text. (Whitespace right at the range edge can flag a side that lost
+  // nothing.) Flag that here, because the length check below can miss it.
+  // For example, a sentence can start at the word and run past `endLimit`. We
+  // then keep exactly a cap's worth of text, so the length check doesn't run.
+  let cutStart = foundStart === null && startLimit > 0;
+  let cutEnd = foundEnd === null && endLimit < text.length;
 
-  // Cut a long sentence to a window that gives the text before the word up to
-  // half the length and the text after it the rest.
+  // Trim whitespace before checking the length, so an indent or trailing
+  // spaces don't push a sentence over the cap.
+  [start, end] = trimWhitespace(text, start, end, wordStart);
+
+  // Cut a sentence longer than the cap down to the cap. Keep up to half the
+  // cap before the word and the rest after it. If the sentence ends before
+  // that rest is used up, keep more text before the word instead.
   if (end - start > MAX_SOURCE_SENTENCE_LENGTH) {
+    const sentenceStart = start;
+    const sentenceEnd = end;
     start = Math.max(
       start,
       Math.min(
@@ -295,25 +341,57 @@ function extractSentence(rawContext: RawSourceContext): SourceSentence {
     );
     end = start + MAX_SOURCE_SENTENCE_LENGTH;
 
-    // Don't split a surrogate pair
-    if (isLowSurrogate(text.charCodeAt(start))) {
-      start++;
-    }
-    if (isHighSurrogate(text.charCodeAt(end - 1))) {
-      end--;
-    }
+    cutStart ||= start > sentenceStart;
+    cutEnd ||= end < sentenceEnd;
   }
 
-  // Trim whitespace. The looked-up text never starts with whitespace so this
-  // can't move `start` past `wordStart`.
+  // Don't split a surrogate pair. Check after every kind of cut: the scan
+  // range can also cut a sentence that the window leaves alone.
+  if (isLowSurrogate(text.charCodeAt(start))) {
+    start++;
+  }
+  if (isHighSurrogate(text.charCodeAt(end - 1))) {
+    end--;
+  }
+
+  // A cut can land next to whitespace, so trim again.
+  [start, end] = trimWhitespace(text, start, end, wordStart);
+
+  return {
+    text: text.slice(start, end),
+    offset: wordStart - start,
+    truncated: toSentenceTruncation(cutStart, cutEnd),
+  };
+}
+
+// The looked-up text never starts with whitespace, so trimming can't move
+// `start` past `wordStart`.
+function trimWhitespace(
+  text: string,
+  start: number,
+  end: number,
+  wordStart: number
+): [start: number, end: number] {
   while (start < wordStart && /\s/.test(text[start]!)) {
     start++;
   }
   while (end > wordStart && /\s/.test(text[end - 1]!)) {
     end--;
   }
+  return [start, end];
+}
 
-  return { text: text.slice(start, end), offset: wordStart - start };
+function toSentenceTruncation(
+  cutStart: boolean,
+  cutEnd: boolean
+): SentenceTruncation {
+  if (cutStart && cutEnd) {
+    return 'both';
+  }
+  if (cutStart) {
+    return 'start';
+  }
+  return cutEnd ? 'end' : 'none';
 }
 
 function flattenParts(
@@ -330,22 +408,24 @@ function flattenParts(
 }
 
 /**
- * Returns the end of the nearest sentence boundary at or before `wordStart`,
- * or `limit` if there is none between `limit` and `wordStart`.
+ * Returns where the word's sentence starts. That is the end of the nearest
+ * sentence boundary or break marker that ends at or before `wordStart`.
+ *
+ * Returns null if there is none between `limit` and `wordStart`.
  */
 function findSentenceStart(
   text: string,
   wordStart: number,
   limit: number
-): number {
+): number | null {
   for (let i = wordStart - 1; i >= limit; i--) {
     const char = text[i]!;
     if (char === SOURCE_CONTEXT_BREAK) {
       return i + 1;
     }
 
-    // A boundary that ends after `wordStart` ends the word's own sentence, as
-    // when the word starts on a closing bracket after a terminator.
+    // Skip a boundary that ends after `wordStart`. It ends the word's own
+    // sentence, as when the word starts on the 」 of 。」.
     if (isSentenceTerminator(char)) {
       const boundaryEnd = getSentenceBoundaryEnd(text, i);
       if (boundaryEnd !== null && boundaryEnd <= wordStart) {
@@ -354,19 +434,19 @@ function findSentenceStart(
     }
   }
 
-  return limit;
+  return null;
 }
 
 /**
  * Returns the end of the first sentence boundary that ends after `wordStart`,
- * or `limit` if there is none before `limit`.
+ * or null if there is none before `limit`.
  */
 function findSentenceEnd(
   text: string,
   sentenceStart: number,
   wordStart: number,
   limit: number
-): number {
+): number | null {
   // Start from the sentence start rather than `wordStart` in case the word
   // starts partway through a boundary, e.g. on the 」 of 。」.
   for (let i = sentenceStart; i < limit; i++) {
@@ -383,7 +463,7 @@ function findSentenceEnd(
     }
   }
 
-  return limit;
+  return null;
 }
 
 /**
@@ -394,8 +474,8 @@ function findSentenceEnd(
  * brackets or quotes (e.g. 。」).
  */
 function getSentenceBoundaryEnd(text: string, index: number): number | null {
-  // A full stop between alphanumerics belongs to a number, abbreviation or
-  // URL (e.g. 3.14, e.g., example.com) rather than ending a sentence.
+  // A full stop followed by a letter or digit is part of a number,
+  // abbreviation or URL, as in 3.14 or example.com. It doesn't end a sentence.
   const char = text[index];
   if (
     (char === '.' || char === '．') &&

@@ -65,6 +65,7 @@ describe('buildSourceContext', () => {
       expect(result.sentence).toEqual({
         text: '彼は「行こう。」と言った、今日は晴れです！',
         offset: 16,
+        truncated: 'none',
       });
     });
 
@@ -82,7 +83,11 @@ describe('buildSourceContext', () => {
         2
       );
 
-      expect(result.sentence).toEqual({ text: expected, offset: 0 });
+      expect(result.sentence).toEqual({
+        text: expected,
+        offset: 0,
+        truncated: 'none',
+      });
     });
 
     it('includes closing quotes and brackets after a terminator', () => {
@@ -95,7 +100,11 @@ describe('buildSourceContext', () => {
         2
       );
 
-      expect(result.sentence).toEqual({ text: '『本当？』', offset: 1 });
+      expect(result.sentence).toEqual({
+        text: '『本当？』',
+        offset: 1,
+        truncated: 'none',
+      });
     });
 
     it('continues past a quotation followed by と or って', () => {
@@ -111,6 +120,7 @@ describe('buildSourceContext', () => {
       expect(result.sentence).toEqual({
         text: '「行こう。」と彼は言い、「うん！」って答えた。',
         offset: 19,
+        truncated: 'none',
       });
     });
 
@@ -127,6 +137,7 @@ describe('buildSourceContext', () => {
       expect(result.sentence).toEqual({
         text: '円周率は3.14で、example.comにも載っている。',
         offset: 23,
+        truncated: 'none',
       });
     });
 
@@ -140,7 +151,11 @@ describe('buildSourceContext', () => {
         1
       );
 
-      expect(result.sentence).toEqual({ text: '二行目の文', offset: 4 });
+      expect(result.sentence).toEqual({
+        text: '二行目の文',
+        offset: 4,
+        truncated: 'none',
+      });
     });
 
     it('measures the offset within ruby base text', () => {
@@ -159,6 +174,7 @@ describe('buildSourceContext', () => {
       expect(result.sentence).toEqual({
         text: '今日は漢字を学ぶ。',
         offset: 4,
+        truncated: 'none',
       });
     });
 
@@ -179,6 +195,7 @@ describe('buildSourceContext', () => {
       expect(result.sentence).toEqual({
         text: '今日はかんじを学ぶ。',
         offset: 5,
+        truncated: 'none',
       });
     });
 
@@ -188,14 +205,24 @@ describe('buildSourceContext', () => {
         3
       );
 
-      expect(result.sentence).toEqual({ text: '日本語です。', offset: 0 });
+      expect(result.sentence).toEqual({
+        text: '日本語です。',
+        offset: 0,
+        truncated: 'none',
+      });
     });
 
-    it('cuts a long sentence to a window around the word', () => {
-      const before = 'あ'.repeat(300);
-      const after = 'い'.repeat(300);
+    it('cuts both sides when the word is in the middle of a long sentence', () => {
       const result = buildSourceContext(
-        { prelude: [before], source: ['単語' + after], sourceOffset: 0 },
+        {
+          prelude: [
+            '前の文。' + 'あ'.repeat(MAX_SOURCE_SENTENCE_LENGTH / 2 + 100),
+          ],
+          source: [
+            '単語' + 'い'.repeat(MAX_SOURCE_SENTENCE_LENGTH / 2 + 100) + '。',
+          ],
+          sourceOffset: 0,
+        },
         2
       );
 
@@ -205,14 +232,39 @@ describe('buildSourceContext', () => {
           '単語' +
           'い'.repeat(MAX_SOURCE_SENTENCE_LENGTH / 2 - 2),
         offset: MAX_SOURCE_SENTENCE_LENGTH / 2,
+        truncated: 'both',
       });
     });
 
-    it('gives the window to the text after the word when the sentence starts near it', () => {
+    it('cuts the start when the word is near the end of a long sentence', () => {
+      // The sentence is longer than the cap, and its end is less than half the
+      // cap after the word. So the result keeps all of the end and cuts the
+      // start.
+      const after = MAX_SOURCE_SENTENCE_LENGTH / 4;
+      const before = MAX_SOURCE_SENTENCE_LENGTH - after - '単語。'.length;
+      const result = buildSourceContext(
+        {
+          prelude: [
+            '前の文。' + 'あ'.repeat(MAX_SOURCE_SENTENCE_LENGTH - after / 2),
+          ],
+          source: ['単語' + 'い'.repeat(after) + '。次の文。'],
+          sourceOffset: 0,
+        },
+        2
+      );
+
+      expect(result.sentence).toEqual({
+        text: 'あ'.repeat(before) + '単語' + 'い'.repeat(after) + '。',
+        offset: before,
+        truncated: 'start',
+      });
+    });
+
+    it('cuts the end when the sentence starts just before the word', () => {
       const result = buildSourceContext(
         {
           prelude: ['前の文。あ'],
-          source: ['単語' + 'い'.repeat(300)],
+          source: ['単語' + 'い'.repeat(MAX_SOURCE_SENTENCE_LENGTH + 100)],
           sourceOffset: 0,
         },
         2
@@ -221,23 +273,181 @@ describe('buildSourceContext', () => {
       expect(result.sentence.text).toHaveLength(MAX_SOURCE_SENTENCE_LENGTH);
       expect(result.sentence.text.startsWith('あ単語')).toBe(true);
       expect(result.sentence.offset).toBe(1);
+      expect(result.sentence.truncated).toBe('end');
+    });
+
+    it('is not truncated when a sentence exactly fits the cap', () => {
+      const sentence = '単' + 'い'.repeat(MAX_SOURCE_SENTENCE_LENGTH - 1);
+      const result = buildSourceContext(
+        {
+          prelude: ['前の文。'],
+          source: [sentence, SOURCE_CONTEXT_BREAK, '次の行'],
+          sourceOffset: 0,
+        },
+        1
+      );
+
+      expect(result.sentence).toEqual({
+        text: sentence,
+        offset: 0,
+        truncated: 'none',
+      });
+    });
+
+    it('cuts the end when a sentence starting at the word runs one past the cap', () => {
+      const sentence = '単' + 'い'.repeat(MAX_SOURCE_SENTENCE_LENGTH);
+      const result = buildSourceContext(
+        { prelude: ['前の文。'], source: [sentence], sourceOffset: 0 },
+        1
+      );
+
+      expect(result.sentence).toEqual({
+        text: sentence.slice(0, MAX_SOURCE_SENTENCE_LENGTH),
+        offset: 0,
+        truncated: 'end',
+      });
     });
 
     it('does not split a surrogate pair when cutting', () => {
-      // 𠮷 is two UTF-16 code units, so the window start lands on its second
-      // half when the word has an odd number of code units before it.
+      // 𠮷 is two UTF-16 code units, so each 𠮷 starts at an even index. The あ
+      // at the end of the prelude puts the word at an odd index. The result
+      // keeps half the cap on each side of the word, and half the cap is even.
+      // So without the surrogate check, both cuts would land inside a 𠮷.
       const result = buildSourceContext(
         {
-          prelude: ['あ' + '𠮷'.repeat(200)],
-          source: ['単語'],
+          prelude: ['𠮷'.repeat(MAX_SOURCE_SENTENCE_LENGTH) + 'あ'],
+          source: ['単' + '𠮷'.repeat(MAX_SOURCE_SENTENCE_LENGTH)],
+          sourceOffset: 0,
+        },
+        1
+      );
+
+      const { text, offset } = result.sentence;
+      expect(text.codePointAt(0)).toBe('𠮷'.codePointAt(0));
+      expect(text.codePointAt(text.length - 2)).toBe('𠮷'.codePointAt(0));
+      expect(text.slice(offset, offset + 1)).toBe('単');
+      expect(result.sentence.truncated).toBe('both');
+    });
+
+    it('does not split a surrogate pair when the scan range cuts the end', () => {
+      // The sentence starts at the word, so the scan range ends exactly a cap
+      // after it, between the two halves of the 𠮷. That keeps exactly a cap's
+      // worth of text, so the window never runs.
+      const result = buildSourceContext(
+        {
+          prelude: ['前の文。'],
+          source: [
+            '単' +
+              'い'.repeat(MAX_SOURCE_SENTENCE_LENGTH - 2) +
+              '𠮷' +
+              'いいい',
+          ],
+          sourceOffset: 0,
+        },
+        1
+      );
+
+      expect(result.sentence).toEqual({
+        text: '単' + 'い'.repeat(MAX_SOURCE_SENTENCE_LENGTH - 2),
+        offset: 0,
+        truncated: 'end',
+      });
+      expect(() => encodeURIComponent(result.sentence.text)).not.toThrow();
+    });
+
+    it('ignores a full-width indent when checking the cap', () => {
+      // Without the U+3000 indent, the sentence is exactly the cap long.
+      const before = MAX_SOURCE_SENTENCE_LENGTH / 2;
+      const after = MAX_SOURCE_SENTENCE_LENGTH - before - '単。'.length;
+      const result = buildSourceContext(
+        {
+          prelude: [
+            '前の文。',
+            SOURCE_CONTEXT_BREAK,
+            '　' + 'あ'.repeat(before),
+          ],
+          source: ['単' + 'い'.repeat(after) + '。'],
+          sourceOffset: 0,
+        },
+        1
+      );
+
+      expect(result.sentence).toEqual({
+        text: 'あ'.repeat(before) + '単' + 'い'.repeat(after) + '。',
+        offset: before,
+        truncated: 'none',
+      });
+    });
+
+    it('ignores trailing whitespace when checking the cap', () => {
+      // Without the trailing spaces, the sentence is exactly the cap long.
+      const before = MAX_SOURCE_SENTENCE_LENGTH / 2;
+      const after = MAX_SOURCE_SENTENCE_LENGTH - before - '単'.length;
+      const result = buildSourceContext(
+        {
+          prelude: ['前の文。', SOURCE_CONTEXT_BREAK, 'あ'.repeat(before)],
+          source: [
+            '単' + 'い'.repeat(after) + '  ',
+            SOURCE_CONTEXT_BREAK,
+            '次の行',
+          ],
+          sourceOffset: 0,
+        },
+        1
+      );
+
+      expect(result.sentence).toEqual({
+        text: 'あ'.repeat(before) + '単' + 'い'.repeat(after),
+        offset: before,
+        truncated: 'none',
+      });
+    });
+
+    it('does not flag the start when only an indent goes over the cap', () => {
+      // The word is near the end, so a cut would land on the start side.
+      const before = MAX_SOURCE_SENTENCE_LENGTH - '単語。'.length;
+      const result = buildSourceContext(
+        {
+          prelude: [
+            '前の文。',
+            SOURCE_CONTEXT_BREAK,
+            '　' + 'あ'.repeat(before),
+          ],
+          source: ['単語。'],
           sourceOffset: 0,
         },
         2
       );
 
-      const { text, offset } = result.sentence;
-      expect(text.codePointAt(0)).toBe('𠮷'.codePointAt(0));
-      expect(text.slice(offset)).toBe('単語');
+      expect(result.sentence).toEqual({
+        text: 'あ'.repeat(before) + '単語。',
+        offset: before,
+        truncated: 'none',
+      });
+    });
+
+    it('flags the start when trimming makes a cut sentence fit', () => {
+      // The scan range starts on the space, so trimming it brings the sentence
+      // under the cap and the window never runs.
+      const result = buildSourceContext(
+        {
+          prelude: [
+            '前の文。' +
+              'あ'.repeat(10) +
+              ' ' +
+              'い'.repeat(MAX_SOURCE_SENTENCE_LENGTH - 1),
+          ],
+          source: ['単', SOURCE_CONTEXT_BREAK, '次'],
+          sourceOffset: 0,
+        },
+        1
+      );
+
+      expect(result.sentence).toEqual({
+        text: 'い'.repeat(MAX_SOURCE_SENTENCE_LENGTH - 1) + '単',
+        offset: MAX_SOURCE_SENTENCE_LENGTH - 1,
+        truncated: 'start',
+      });
     });
   });
 });
