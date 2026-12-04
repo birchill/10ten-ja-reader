@@ -1,0 +1,243 @@
+import { describe, expect, it } from 'vitest';
+
+import {
+  MAX_SOURCE_SENTENCE_LENGTH,
+  SOURCE_CONTEXT_BREAK,
+  buildSourceContext,
+} from './source-context';
+
+describe('buildSourceContext', () => {
+  describe('flashcard context', () => {
+    it('keeps trimming prelude and source to the nearest clause', () => {
+      const result = buildSourceContext(
+        {
+          prelude: [
+            '前の文です。彼は',
+            SOURCE_CONTEXT_BREAK,
+            '「行こう。」と言った、',
+            { base: ['今日'], transcription: ['きょう'] },
+            'は',
+          ],
+          source: ['晴れです！明日は雨。'],
+          sourceOffset: 0,
+        },
+        2
+      );
+
+      expect(result.prelude).toEqual([
+        '」と言った、',
+        { base: ['今日'], transcription: ['きょう'] },
+        'は',
+      ]);
+      expect(result.source).toEqual(['晴れです！']);
+      expect(result.sourceOffset).toBe(0);
+    });
+
+    it('merges the strings either side of a break', () => {
+      const result = buildSourceContext(
+        {
+          prelude: ['見出し', SOURCE_CONTEXT_BREAK, '段落'],
+          source: ['本文'],
+          sourceOffset: 0,
+        },
+        2
+      );
+
+      expect(result.prelude).toEqual(['見出し段落']);
+    });
+  });
+
+  describe('sentence', () => {
+    it('spans the whole sentence across clauses and ruby', () => {
+      const result = buildSourceContext(
+        {
+          prelude: [
+            '前の文です。彼は「行こう。」と言った、',
+            { base: ['今日'], transcription: ['きょう'] },
+            'は',
+          ],
+          source: ['晴れです！明日は雨。'],
+          sourceOffset: 0,
+        },
+        2
+      );
+
+      expect(result.sentence).toEqual({
+        text: '彼は「行こう。」と言った、今日は晴れです！',
+        offset: 16,
+      });
+    });
+
+    it.each([
+      ['。', '雨です。晴れです。', '晴れです。'],
+      ['halfwidth ｡', '雨です｡晴れです｡', '晴れです｡'],
+      ['！？ together', '本当！？晴れです', '晴れです'],
+      ['ASCII ! and ?', '本当!?晴れです?', '晴れです?'],
+      ['fullwidth ．', '雨です．晴れです．', '晴れです．'],
+      ['‼', '雨‼晴れです', '晴れです'],
+    ])('ends a sentence at %s', (_, text, expected) => {
+      const sourceOffset = text.indexOf('晴');
+      const result = buildSourceContext(
+        { prelude: [], source: [text], sourceOffset },
+        2
+      );
+
+      expect(result.sentence).toEqual({ text: expected, offset: 0 });
+    });
+
+    it('includes closing quotes and brackets after a terminator', () => {
+      const result = buildSourceContext(
+        {
+          prelude: ['「もう帰る。」『'],
+          source: ['本当？』（笑）次の文。'],
+          sourceOffset: 0,
+        },
+        2
+      );
+
+      expect(result.sentence).toEqual({ text: '『本当？』', offset: 1 });
+    });
+
+    it('continues past a quotation followed by と or って', () => {
+      const result = buildSourceContext(
+        {
+          prelude: ['「行こう。」と彼は言い、「うん！」って'],
+          source: ['答えた。'],
+          sourceOffset: 0,
+        },
+        2
+      );
+
+      expect(result.sentence).toEqual({
+        text: '「行こう。」と彼は言い、「うん！」って答えた。',
+        offset: 19,
+      });
+    });
+
+    it('does not end a sentence at a full stop inside numbers or URLs', () => {
+      const result = buildSourceContext(
+        {
+          prelude: ['He said hi. 円周率は3.14で、example.comにも'],
+          source: ['載っている。'],
+          sourceOffset: 0,
+        },
+        2
+      );
+
+      expect(result.sentence).toEqual({
+        text: '円周率は3.14で、example.comにも載っている。',
+        offset: 23,
+      });
+    });
+
+    it('stops at breaks', () => {
+      const result = buildSourceContext(
+        {
+          prelude: ['一行目', SOURCE_CONTEXT_BREAK, '二行目の'],
+          source: ['文', SOURCE_CONTEXT_BREAK, '三行目'],
+          sourceOffset: 0,
+        },
+        1
+      );
+
+      expect(result.sentence).toEqual({ text: '二行目の文', offset: 4 });
+    });
+
+    it('measures the offset within ruby base text', () => {
+      const result = buildSourceContext(
+        {
+          prelude: ['今日は'],
+          source: [
+            { base: ['漢', '字'], transcription: ['かん', 'じ'] },
+            'を学ぶ。',
+          ],
+          sourceOffset: 1,
+        },
+        1
+      );
+
+      expect(result.sentence).toEqual({
+        text: '今日は漢字を学ぶ。',
+        offset: 4,
+      });
+    });
+
+    it('reads ruby transcriptions when looking up a transcription', () => {
+      const result = buildSourceContext(
+        {
+          prelude: ['今日は'],
+          source: [
+            { base: ['漢', '字'], transcription: ['かん', 'じ'] },
+            'を学ぶ。',
+          ],
+          sourceOffset: 2,
+          inTranscription: true,
+        },
+        1
+      );
+
+      expect(result.sentence).toEqual({
+        text: '今日はかんじを学ぶ。',
+        offset: 5,
+      });
+    });
+
+    it('trims surrounding whitespace', () => {
+      const result = buildSourceContext(
+        { prelude: ['Hello.  '], source: ['日本語です。  '], sourceOffset: 0 },
+        3
+      );
+
+      expect(result.sentence).toEqual({ text: '日本語です。', offset: 0 });
+    });
+
+    it('cuts a long sentence to a window around the word', () => {
+      const before = 'あ'.repeat(300);
+      const after = 'い'.repeat(300);
+      const result = buildSourceContext(
+        { prelude: [before], source: ['単語' + after], sourceOffset: 0 },
+        2
+      );
+
+      expect(result.sentence).toEqual({
+        text:
+          'あ'.repeat(MAX_SOURCE_SENTENCE_LENGTH / 2) +
+          '単語' +
+          'い'.repeat(MAX_SOURCE_SENTENCE_LENGTH / 2 - 2),
+        offset: MAX_SOURCE_SENTENCE_LENGTH / 2,
+      });
+    });
+
+    it('gives the window to the text after the word when the sentence starts near it', () => {
+      const result = buildSourceContext(
+        {
+          prelude: ['前の文。あ'],
+          source: ['単語' + 'い'.repeat(300)],
+          sourceOffset: 0,
+        },
+        2
+      );
+
+      expect(result.sentence.text).toHaveLength(MAX_SOURCE_SENTENCE_LENGTH);
+      expect(result.sentence.text.startsWith('あ単語')).toBe(true);
+      expect(result.sentence.offset).toBe(1);
+    });
+
+    it('does not split a surrogate pair when cutting', () => {
+      // 𠮷 is two UTF-16 code units, so the window start lands on its second
+      // half when the word has an odd number of code units before it.
+      const result = buildSourceContext(
+        {
+          prelude: ['あ' + '𠮷'.repeat(200)],
+          source: ['単語'],
+          sourceOffset: 0,
+        },
+        2
+      );
+
+      const { text, offset } = result.sentence;
+      expect(text.codePointAt(0)).toBe('𠮷'.codePointAt(0));
+      expect(text.slice(offset)).toBe('単語');
+    });
+  });
+});
