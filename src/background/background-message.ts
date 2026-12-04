@@ -14,6 +14,7 @@ const SourceContextSchema = s.object({
   source: s.array(s.union([s.string(), SourceRubySchema])),
   sourceOffset: s.number(),
   inTranscription: s.optional(s.boolean()),
+  sentence: s.object({ text: s.string(), offset: s.number() }),
 });
 
 export const BackgroundMessageSchema = discriminator('type', {
