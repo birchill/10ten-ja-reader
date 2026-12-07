@@ -1,8 +1,48 @@
 import { describe, expect, it } from 'vitest';
 
-import { buildSourceContext } from './source-context';
+import { SOURCE_BREAK, buildSourceContext } from './source-context';
 
 describe('buildSourceContext', () => {
+  describe('flashcard context', () => {
+    it('keeps trimming prelude and source to the nearest clause', () => {
+      const result = buildSourceContext(
+        {
+          prelude: [
+            '前の文です。彼は',
+            SOURCE_BREAK,
+            '「行こう。」と言った、',
+            { base: ['今日'], transcription: ['きょう'] },
+            'は',
+          ],
+          source: ['晴れです！明日は雨。'],
+          sourceOffset: 0,
+        },
+        2
+      );
+
+      expect(result.excerpt.prelude).toEqual([
+        '」と言った、',
+        { base: ['今日'], transcription: ['きょう'] },
+        'は',
+      ]);
+      expect(result.excerpt.source).toEqual(['晴れです！']);
+      expect(result.excerpt.sourceOffset).toBe(0);
+    });
+
+    it('merges the strings either side of a break', () => {
+      const result = buildSourceContext(
+        {
+          prelude: ['見出し', SOURCE_BREAK, '段落'],
+          source: ['本文'],
+          sourceOffset: 0,
+        },
+        2
+      );
+
+      expect(result.excerpt.prelude).toEqual(['見出し段落']);
+    });
+  });
+
   describe('sentence', () => {
     it('flattens ruby to its base text', () => {
       const result = buildSourceContext(
@@ -21,6 +61,23 @@ describe('buildSourceContext', () => {
       expect(result.sentence).toEqual({
         text: '彼は「行こう。」と言った、今日は晴れです！',
         offset: 16,
+        truncated: 'none',
+      });
+    });
+
+    it('stops at break markers', () => {
+      const result = buildSourceContext(
+        {
+          prelude: ['一行目', SOURCE_BREAK, '二行目の'],
+          source: ['文', SOURCE_BREAK, '三行目'],
+          sourceOffset: 0,
+        },
+        1
+      );
+
+      expect(result.sentence).toEqual({
+        text: '二行目の文',
+        offset: 4,
         truncated: 'none',
       });
     });

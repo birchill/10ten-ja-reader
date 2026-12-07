@@ -87,6 +87,123 @@ describe('scanText', () => {
       throw new Error(`Could not find text: ${text}`);
     }
 
+    it('stops at the start and end of a nested block', () => {
+      container.innerHTML = '見出し<p>段落です</p>本文の文<div>後ろ</div>';
+
+      const result = scanFrom('本文');
+
+      expect(result?.sourceContext?.sentence).toEqual({
+        text: '本文の文',
+        offset: 0,
+        truncated: 'none',
+      });
+      // The flashcard context still runs across the blocks.
+      expect(result?.sourceContext?.excerpt.prelude).toEqual([
+        '見出し段落です',
+      ]);
+    });
+
+    it('stops at line breaks', () => {
+      container.innerHTML = '<p>一行目です<br>二行目の文<br>三行目</p>';
+
+      expect(scanFrom('二行目', 1)?.sourceContext?.sentence).toEqual({
+        text: '二行目の文',
+        offset: 1,
+        truncated: 'none',
+      });
+    });
+
+    it('stops at block elements with no text', () => {
+      container.innerHTML = '<div>見出し<hr>本文です</div>';
+      expect(scanFrom('本文')?.sourceContext?.sentence).toEqual({
+        text: '本文です',
+        offset: 0,
+        truncated: 'none',
+      });
+
+      container.innerHTML = '<div>前の文<div></div>後の文です</div>';
+      expect(scanFrom('後の文')?.sourceContext?.sentence?.text).toBe(
+        '後の文です'
+      );
+    });
+
+    it('ignores hidden block elements', () => {
+      container.innerHTML = '<div>一つの<hr style="display: none">文です</div>';
+      expect(scanFrom('文です')?.sourceContext?.sentence?.text).toBe(
+        '一つの文です'
+      );
+    });
+
+    it('stops at a nested block right after the looked-up text', () => {
+      container.innerHTML = '本文の文<div>後ろ</div>続き';
+      expect(scanFrom('本文')?.sourceContext?.sentence?.text).toBe('本文の文');
+
+      container.innerHTML =
+        '<ul><li>果物<ul><li>りんご</li></ul>その他</li></ul>';
+      expect(scanFrom('果物')?.sourceContext?.sentence?.text).toBe('果物');
+    });
+
+    it('stops at newlines in preformatted text', () => {
+      container.innerHTML =
+        '<div style="white-space: pre-wrap">今日は晴れ\n明日は雨です</div>';
+      expect(scanFrom('明日')?.sourceContext?.sentence?.text).toBe(
+        '明日は雨です'
+      );
+      expect(scanFrom('今日')?.sourceContext?.sentence?.text).toBe(
+        '今日は晴れ'
+      );
+    });
+
+    it('ignores newlines that show as spaces', () => {
+      container.innerHTML = '<p>今日は\n晴れです</p>';
+      expect(scanFrom('晴れ')?.sourceContext?.sentence?.text).toBe(
+        '今日は晴れです'
+      );
+    });
+
+    it('ignores newlines that show as spaces in a shadow root', () => {
+      const host = document.createElement('div');
+      container.append(host);
+      const shadowRoot = host.attachShadow({ mode: 'open' });
+      shadowRoot.innerHTML =
+        '\n  <span>今日は</span>\n  <span>晴れです</span>\n';
+
+      const result = scanText({
+        startPosition: {
+          offsetNode: shadowRoot.querySelectorAll('span')[1]!
+            .firstChild as Text,
+          offset: 0,
+        },
+        matchCurrency: false,
+        maxLength: 16,
+      });
+      expect(result?.sourceContext?.sentence?.text).toBe('今日は 晴れです');
+    });
+
+    it('stops at newlines in a detached text node', () => {
+      // We scan a detached copy of a <textarea> value.
+      const result = scanText({
+        startPosition: {
+          offsetNode: document.createTextNode('一行目\n二行目です'),
+          offset: 4,
+        },
+        matchCurrency: false,
+        maxLength: 16,
+      });
+      expect(result?.sourceContext?.sentence?.text).toBe('二行目です');
+    });
+
+    it('ignores hidden line breaks', () => {
+      container.innerHTML =
+        '<p>一行目と<br style="display: none">同じ文です。</p>';
+
+      expect(scanFrom('同じ')?.sourceContext?.sentence).toEqual({
+        text: '一行目と同じ文です。',
+        offset: 4,
+        truncated: 'none',
+      });
+    });
+
     it('reads ruby base text and measures the offset within it', () => {
       container.innerHTML =
         '<p>前の文。今日は<ruby>漢字<rp>(</rp><rt>かんじ</rt><rp>)</rp></ruby>を勉強する。次の文。</p>';
