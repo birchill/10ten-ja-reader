@@ -11,6 +11,9 @@ export type SourceSentence = {
 
   /**
    * Where the looked-up text starts within `text`, in UTF-16 code units.
+   *
+   * The looked-up text can run past the end of `text`. A break ends the
+   * sentence, but the lookup doesn't stop at a <br>.
    */
   offset: number;
 

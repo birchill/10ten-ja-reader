@@ -567,6 +567,157 @@ describe('getTextAtPoint (source context)', () => {
       });
     });
 
+    it('stops at the start and end of a nested block', () => {
+      testDiv.innerHTML = '見出し<p>段落です</p>本文の文<div>後ろ</div>';
+      const textNode = testDiv.childNodes[2] as Text;
+
+      const result = getTextAtPoint({ point: getPoint(textNode, 0) });
+
+      expect(result?.sourceContext?.sentence).toEqual({
+        text: '本文の文',
+        offset: 0,
+        truncated: 'none',
+      });
+      // The flashcard excerpt still runs across the blocks.
+      expect(result?.sourceContext?.excerpt.prelude).toEqual([
+        '見出し段落です',
+      ]);
+    });
+
+    it('stops at line breaks', () => {
+      testDiv.innerHTML = '<p>一行目です<br>二行目の文<br>三行目</p>';
+      const textNode = testDiv.querySelector('p')!.childNodes[2] as Text;
+
+      const result = getTextAtPoint({ point: getPoint(textNode, 1) });
+
+      expect(result?.sourceContext?.sentence).toEqual({
+        text: '二行目の文',
+        offset: 1,
+        truncated: 'none',
+      });
+    });
+
+    it('stops at a block element with no text', () => {
+      testDiv.innerHTML = '<div>見出し<hr>本文です</div>';
+      const textNode = testDiv.querySelector('div')!.childNodes[2] as Text;
+
+      const result = getTextAtPoint({ point: getPoint(textNode, 0) });
+
+      expect(result?.sourceContext?.sentence).toEqual({
+        text: '本文です',
+        offset: 0,
+        truncated: 'none',
+      });
+    });
+
+    it('stops at an empty block element', () => {
+      testDiv.innerHTML = '<div>前の文<div></div>後の文です</div>';
+      const textNode = testDiv.querySelector('div')!.childNodes[2] as Text;
+
+      const result = getTextAtPoint({ point: getPoint(textNode, 0) });
+
+      expect(result?.sourceContext?.sentence?.text).toBe('後の文です');
+    });
+
+    it('ignores hidden block elements', () => {
+      testDiv.innerHTML = '<div>一つの<hr style="display: none">文です</div>';
+      const textNode = testDiv.querySelector('div')!.childNodes[2] as Text;
+
+      const result = getTextAtPoint({ point: getPoint(textNode, 0) });
+
+      expect(result?.sourceContext?.sentence?.text).toBe('一つの文です');
+    });
+
+    it('stops at a nested block right after the looked-up text', () => {
+      testDiv.innerHTML = '本文の文<div>後ろ</div>続き';
+      const textNode = testDiv.firstChild as Text;
+
+      const result = getTextAtPoint({ point: getPoint(textNode, 0) });
+
+      expect(result?.sourceContext?.sentence?.text).toBe('本文の文');
+    });
+
+    it('stops at a nested list right after the looked-up text', () => {
+      testDiv.innerHTML =
+        '<ul><li>果物<ul><li>りんご</li></ul>その他</li></ul>';
+      const textNode = testDiv.querySelector('li')!.firstChild as Text;
+
+      const result = getTextAtPoint({ point: getPoint(textNode, 0) });
+
+      expect(result?.sourceContext?.sentence?.text).toBe('果物');
+    });
+
+    it('stops at newlines in preformatted text', () => {
+      testDiv.innerHTML =
+        '<div style="white-space: pre-wrap">今日は晴れ\n明日は雨です</div>';
+      const textNode = testDiv.querySelector('div')!.firstChild as Text;
+
+      const secondLine = getTextAtPoint({ point: getPoint(textNode, 6) });
+      expect(secondLine?.sourceContext?.sentence?.text).toBe('明日は雨です');
+
+      const midSecondLine = getTextAtPoint({ point: getPoint(textNode, 9) });
+      expect(midSecondLine?.sourceContext?.sentence).toEqual({
+        text: '明日は雨です',
+        offset: 3,
+        truncated: 'none',
+      });
+
+      const firstLine = getTextAtPoint({ point: getPoint(textNode, 0) });
+      expect(firstLine?.sourceContext?.sentence?.text).toBe('今日は晴れ');
+    });
+
+    it('ignores newlines that show as spaces', () => {
+      testDiv.innerHTML = '<p>今日は\n晴れです</p>';
+      const textNode = testDiv.querySelector('p')!.firstChild as Text;
+
+      const result = getTextAtPoint({ point: getPoint(textNode, 4) });
+
+      expect(result?.sourceContext?.sentence?.text).toBe('今日は晴れです');
+    });
+
+    it('ignores newlines that show as spaces in a shadow root', () => {
+      const host = document.createElement('div');
+      testDiv.append(host);
+      const shadowRoot = host.attachShadow({ mode: 'open' });
+      shadowRoot.innerHTML =
+        '\n  <span>今日は</span>\n  <span>晴れです</span>\n';
+      const textNode = shadowRoot.querySelectorAll('span')[1]!
+        .firstChild as Text;
+
+      const result = getTextAtPoint({ point: getPoint(textNode, 0) });
+
+      expect(result?.sourceContext?.sentence?.text).toBe('今日は 晴れです');
+    });
+
+    it('stops at newlines in a textarea', () => {
+      testDiv.innerHTML = '<textarea>一行目\n二行目です</textarea>';
+      const textAreaNode = testDiv.firstChild as HTMLTextAreaElement;
+
+      makeMonospace(textAreaNode, 20);
+      textAreaNode.style.lineHeight = '30px';
+      const bbox = textAreaNode.getBoundingClientRect();
+      // The middle of the first character on the second line
+      const point = { x: bbox.left + 10, y: bbox.top + 45 };
+
+      const result = getTextAtPoint({ point });
+
+      expect(result?.sourceContext?.sentence?.text).toBe('二行目です');
+    });
+
+    it('ignores hidden line breaks', () => {
+      testDiv.innerHTML =
+        '<p>一行目と<br style="display: none">同じ文です。</p>';
+      const textNode = testDiv.querySelector('p')!.childNodes[2] as Text;
+
+      const result = getTextAtPoint({ point: getPoint(textNode, 0) });
+
+      expect(result?.sourceContext?.sentence).toEqual({
+        text: '一行目と同じ文です。',
+        offset: 4,
+        truncated: 'none',
+      });
+    });
+
     it('reads ruby base text and measures the offset within it', () => {
       testDiv.innerHTML =
         '<p>前の文。今日は<ruby>漢字<rp>(</rp><rt>かんじ</rt><rp>)</rp></ruby>を勉強する。次の文。</p>';

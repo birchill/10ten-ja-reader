@@ -63,14 +63,21 @@ export type SourceExcerpt = {
  * and trim the excerpt.
  *
  * The fields mean the same as in SourceContext and SourceExcerpt, but
- * `prelude` and `source` are untrimmed.
+ * `prelude` and `source` are untrimmed and may contain SOURCE_BREAK parts.
  */
 export type RawSourceContext = {
-  prelude: Array<string | SourceRuby>;
-  source: Array<string | SourceRuby>;
+  prelude: Array<RawSourcePart>;
+  source: Array<RawSourcePart>;
   sourceOffset: number;
   inTranscription?: boolean;
 };
+
+export type RawSourcePart = string | SourceRuby | typeof SOURCE_BREAK;
+
+/**
+ * Marks a block boundary or line break in a RawSourceContext.
+ */
+export const SOURCE_BREAK = Symbol('source break');
 
 export type SourceRuby = {
   /**
@@ -89,13 +96,19 @@ export function buildSourceContext(
   rawContext: RawSourceContext,
   textLen: number
 ): SourceContext {
-  // Extract the sentence before the steps below cut the context down to a
-  // short excerpt.
+  // Extract the sentence before the steps below trim the context. Those steps
+  // drop the break markers, which the sentence needs to find its ends. They
+  // also cut the text to a short excerpt.
   const sentence = extractContextSentence(rawContext);
 
+  // The excerpt doesn't stop at blocks or line breaks, so drop the break
+  // markers.
+  let prelude = rawContext.prelude.filter(isNotBreak);
+  let source = rawContext.source.filter(isNotBreak);
+
   // Merge adjacent strings
-  let prelude = mergeAdjacentStrings(rawContext.prelude);
-  let source = mergeAdjacentStrings(rawContext.source);
+  prelude = mergeAdjacentStrings(prelude);
+  source = mergeAdjacentStrings(source);
 
   // Trim by hard stops
   prelude = trimPreludeByHardStops(prelude);
@@ -118,6 +131,10 @@ export function buildSourceContext(
     excerpt: { prelude, source, sourceOffset },
     sentence,
   };
+}
+
+function isNotBreak(part: RawSourcePart): part is string | SourceRuby {
+  return part !== SOURCE_BREAK;
 }
 
 // ----------------------------------------------------------------------------
@@ -257,16 +274,19 @@ function extractContextSentence(rawContext: RawSourceContext): SourceSentence {
 }
 
 function flattenParts(
-  parts: Array<string | SourceRuby>,
+  parts: Array<RawSourcePart>,
   inTranscription: boolean
 ): string {
   return parts.map((part) => flattenPart(part, inTranscription)).join('');
 }
 
-function flattenPart(
-  part: string | SourceRuby,
-  inTranscription: boolean
-): string {
+function flattenPart(part: RawSourcePart, inTranscription: boolean): string {
+  // extractSentence reads '\n' as a break. The collected text never contains
+  // newlines since we collapse them, so this '\n' can't be confused with one.
+  if (part === SOURCE_BREAK) {
+    return '\n';
+  }
+
   if (typeof part === 'string') {
     return part;
   }
