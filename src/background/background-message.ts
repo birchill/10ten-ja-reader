@@ -10,10 +10,12 @@ const SourceRubySchema = s.object({
 });
 
 const SourceContextSchema = s.object({
-  prelude: s.array(s.union([s.string(), SourceRubySchema])),
-  source: s.array(s.union([s.string(), SourceRubySchema])),
-  sourceOffset: s.number(),
   inTranscription: s.optional(s.boolean()),
+  excerpt: s.object({
+    prelude: s.array(s.union([s.string(), SourceRubySchema])),
+    source: s.array(s.union([s.string(), SourceRubySchema])),
+    sourceOffset: s.number(),
+  }),
 });
 
 export const BackgroundMessageSchema = discriminator('type', {
