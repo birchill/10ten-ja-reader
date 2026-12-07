@@ -541,6 +541,69 @@ describe('getTextAtPoint (source context)', () => {
     // from surrounding elements anyway.)
     expect(result?.sourceContext).toEqual(sourceContext(['あ'], ['いうえお']));
   });
+
+  describe('sentence', () => {
+    it('reads the whole sentence past a 。 inside a quote', () => {
+      testDiv.innerHTML =
+        '<p>前の文です。彼は「行こう。」と言った、<ruby>今日<rt>きょう</rt></ruby>は晴れです！明日は雨。</p>';
+      const textNode = testDiv.querySelector('p')!.childNodes[2] as Text;
+
+      const result = getTextAtPoint({ point: getPoint(textNode, 1) });
+
+      // The excerpt stops at the first 。 even inside the quote.
+      expect(result?.sourceContext?.excerpt).toEqual({
+        prelude: [
+          '」と言った、',
+          { base: ['今日'], transcription: ['きょう'] },
+          'は',
+        ],
+        source: ['晴れです！'],
+        sourceOffset: 0,
+      });
+      expect(result?.sourceContext?.sentence).toEqual({
+        text: '彼は「行こう。」と言った、今日は晴れです！',
+        offset: 16,
+        truncated: 'none',
+      });
+    });
+
+    it('reads ruby base text and measures the offset within it', () => {
+      testDiv.innerHTML =
+        '<p>前の文。今日は<ruby>漢字<rp>(</rp><rt>かんじ</rt><rp>)</rp></ruby>を勉強する。次の文。</p>';
+      const baseTextNode = testDiv.querySelector('ruby')!.firstChild as Text;
+      const afterRubyTextNode = testDiv.querySelector('p')!.lastChild as Text;
+
+      const inBase = getTextAtPoint({ point: getPoint(baseTextNode, 1) });
+      expect(inBase?.sourceContext?.sentence).toEqual({
+        text: '今日は漢字を勉強する。',
+        offset: 4,
+        truncated: 'none',
+      });
+
+      const afterRuby = getTextAtPoint({
+        point: getPoint(afterRubyTextNode, 0),
+      });
+      expect(afterRuby?.sourceContext?.sentence).toEqual({
+        text: '今日は漢字を勉強する。',
+        offset: 5,
+        truncated: 'none',
+      });
+    });
+
+    it('reads ruby transcriptions when looking up a transcription', () => {
+      testDiv.innerHTML =
+        '<p>今日は<ruby>漢字<rp>(</rp><rt>かんじ</rt><rp>)</rp></ruby>を勉強する。</p>';
+      const textNode = testDiv.querySelector('rt')!.firstChild as Text;
+
+      const result = getTextAtPoint({ point: getPoint(textNode, 2) });
+
+      expect(result?.sourceContext?.sentence).toEqual({
+        text: '今日はかんじを勉強する。',
+        offset: 5,
+        truncated: 'none',
+      });
+    });
+  });
 });
 
 function getPoint(node: Node, start: number) {
@@ -561,5 +624,10 @@ function sourceContext(
   sourceOffset: number = 0,
   inTranscription?: boolean
 ) {
-  return { inTranscription, excerpt: { prelude, source, sourceOffset } };
+  return {
+    inTranscription,
+    excerpt: { prelude, source, sourceOffset },
+    // The sentence tests check this.
+    sentence: expect.any(Object),
+  };
 }
