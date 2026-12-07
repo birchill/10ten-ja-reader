@@ -9,6 +9,23 @@ import {
 
 export type SourceContext = {
   /**
+   * True if the source text is from a ruby transcription (i.e. an <rt>
+   * element).
+   */
+  inTranscription?: boolean;
+
+  /**
+   * A short excerpt around the looked-up text that keeps any ruby, for
+   * flashcards.
+   *
+   * It keeps about 40 characters on each side of the looked-up text and stops
+   * at the first sentence-ending mark, such as 。, even inside a quote.
+   */
+  excerpt: SourceExcerpt;
+};
+
+export type SourceExcerpt = {
+  /**
    * Text that comes from before the source text we looked up.
    */
   prelude: Array<string | SourceRuby>;
@@ -24,11 +41,18 @@ export type SourceContext = {
    * `inTranscription` is true) in UTF-16 bytes.
    */
   sourceOffset: number;
+};
 
-  /**
-   * True if the source text is from a ruby transcription (i.e. an <rt>
-   * element).
-   */
+/**
+ * The source context as collected from the DOM, before we trim the excerpt.
+ *
+ * The fields mean the same as in SourceContext and SourceExcerpt, but
+ * `prelude` and `source` are untrimmed.
+ */
+export type RawSourceContext = {
+  prelude: Array<string | SourceRuby>;
+  source: Array<string | SourceRuby>;
+  sourceOffset: number;
   inTranscription?: boolean;
 };
 
@@ -45,28 +69,31 @@ export type SourceRuby = {
   transcription: Array<string>;
 };
 
-export function trimSourceContext(
-  sourceContext: SourceContext,
+export function buildSourceContext(
+  rawContext: RawSourceContext,
   textLen: number
-) {
+): SourceContext {
   // Merge adjacent strings
-  sourceContext.prelude = mergeAdjacentStrings(sourceContext.prelude);
-  sourceContext.source = mergeAdjacentStrings(sourceContext.source);
+  let prelude = mergeAdjacentStrings(rawContext.prelude);
+  let source = mergeAdjacentStrings(rawContext.source);
 
   // Trim by hard stops
-  sourceContext.prelude = trimPreludeByHardStops(sourceContext.prelude);
-  sourceContext.source = trimSourceByHardStops(sourceContext.source);
+  prelude = trimPreludeByHardStops(prelude);
+  source = trimSourceByHardStops(source);
 
   // Trim whitespace
-  sourceContext.prelude = trimPreludeWhitespace(sourceContext.prelude);
+  prelude = trimPreludeWhitespace(prelude);
 
   // Trim by max length
   //
   // We'll further trim the content when we go to use it but this just ensures
   // we don't end up trying to pass around megabytes of text if the user looks
   // up text in a really crazy document.
-  sourceContext.prelude = trimPreludeByMaxLength(sourceContext.prelude);
-  sourceContext.source = trimSourceByMaxLength(sourceContext.source, textLen);
+  prelude = trimPreludeByMaxLength(prelude);
+  source = trimSourceByMaxLength(source, textLen);
+
+  const { inTranscription, sourceOffset } = rawContext;
+  return { inTranscription, excerpt: { prelude, source, sourceOffset } };
 }
 
 // ----------------------------------------------------------------------------
