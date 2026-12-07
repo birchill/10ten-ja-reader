@@ -1,4 +1,12 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from 'vitest';
 
 import type { scanText as scanTextFn } from './scan-text';
 
@@ -47,6 +55,62 @@ describe('scanText', () => {
       expect(result).toMatchObject({
         text: 'テスト',
         textRange: [{ node: scanNode, start: 0, end: 3 }],
+      });
+    });
+  });
+
+  describe('source sentence', () => {
+    let container: HTMLElement;
+
+    beforeEach(() => {
+      container = document.createElement('div');
+      document.body.append(container);
+    });
+
+    afterEach(() => {
+      container.remove();
+    });
+
+    function scanFrom(text: string, offset = 0) {
+      const walker = document.createTreeWalker(container, NodeFilter.SHOW_TEXT);
+      while (walker.nextNode()) {
+        const node = walker.currentNode as Text;
+        const index = node.data.indexOf(text);
+        if (index !== -1) {
+          return scanText({
+            startPosition: { offsetNode: node, offset: index + offset },
+            matchCurrency: false,
+            maxLength: 16,
+          });
+        }
+      }
+      throw new Error(`Could not find text: ${text}`);
+    }
+
+    it('reads ruby base text and measures the offset within it', () => {
+      container.innerHTML =
+        '<p>前の文。今日は<ruby>漢字<rp>(</rp><rt>かんじ</rt><rp>)</rp></ruby>を勉強する。次の文。</p>';
+
+      expect(scanFrom('字')?.sourceContext?.sentence).toEqual({
+        text: '今日は漢字を勉強する。',
+        offset: 4,
+        truncated: 'none',
+      });
+      expect(scanFrom('を勉強')?.sourceContext?.sentence).toEqual({
+        text: '今日は漢字を勉強する。',
+        offset: 5,
+        truncated: 'none',
+      });
+    });
+
+    it('reads ruby transcriptions when looking up a transcription', () => {
+      container.innerHTML =
+        '<p>今日は<ruby>漢字<rp>(</rp><rt>かんじ</rt><rp>)</rp></ruby>を勉強する。</p>';
+
+      expect(scanFrom('じ')?.sourceContext?.sentence).toEqual({
+        text: '今日はかんじを勉強する。',
+        offset: 5,
+        truncated: 'none',
       });
     });
   });

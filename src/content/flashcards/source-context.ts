@@ -1,3 +1,5 @@
+import { type SourceSentence, extractSentence } from '../source-sentence';
+
 import {
   createCharSetChecker,
   forwardStringIterator,
@@ -22,6 +24,19 @@ export type SourceContext = {
    * at the first sentence-ending mark, such as 。, even inside a quote.
    */
   excerpt: SourceExcerpt;
+
+  /**
+   * The whole sentence around the looked-up text, as plain text.
+   *
+   * Unlike `excerpt`, it follows the sentence to its real end, so e.g.
+   * 「行こう。」と言った stays whole. It holds at most
+   * MAX_SOURCE_SENTENCE_LENGTH code units.
+   *
+   * Each ruby becomes its base text, or its transcription when
+   * `inTranscription` is true. That way `sentence.text` contains the
+   * looked-up text exactly as it was scanned.
+   */
+  sentence: SourceSentence;
 };
 
 export type SourceExcerpt = {
@@ -44,7 +59,8 @@ export type SourceExcerpt = {
 };
 
 /**
- * The source context as collected from the DOM, before we trim the excerpt.
+ * The source context as collected from the DOM, before we extract the sentence
+ * and trim the excerpt.
  *
  * The fields mean the same as in SourceContext and SourceExcerpt, but
  * `prelude` and `source` are untrimmed.
@@ -73,6 +89,10 @@ export function buildSourceContext(
   rawContext: RawSourceContext,
   textLen: number
 ): SourceContext {
+  // Extract the sentence before the steps below cut the context down to a
+  // short excerpt.
+  const sentence = extractContextSentence(rawContext);
+
   // Merge adjacent strings
   let prelude = mergeAdjacentStrings(rawContext.prelude);
   let source = mergeAdjacentStrings(rawContext.source);
@@ -93,7 +113,11 @@ export function buildSourceContext(
   source = trimSourceByMaxLength(source, textLen);
 
   const { inTranscription, sourceOffset } = rawContext;
-  return { inTranscription, excerpt: { prelude, source, sourceOffset } };
+  return {
+    inTranscription,
+    excerpt: { prelude, source, sourceOffset },
+    sentence,
+  };
 }
 
 // ----------------------------------------------------------------------------
@@ -216,4 +240,36 @@ function trimSourceByMaxLength(
     direction: 'forward',
     addEllipsis: true,
   });
+}
+
+// ----------------------------------------------------------------------------
+//
+// Sentence
+//
+// ----------------------------------------------------------------------------
+
+function extractContextSentence(rawContext: RawSourceContext): SourceSentence {
+  const { inTranscription = false } = rawContext;
+  const prelude = flattenParts(rawContext.prelude, inTranscription);
+  const text = prelude + flattenParts(rawContext.source, inTranscription);
+
+  return extractSentence(text, prelude.length + rawContext.sourceOffset);
+}
+
+function flattenParts(
+  parts: Array<string | SourceRuby>,
+  inTranscription: boolean
+): string {
+  return parts.map((part) => flattenPart(part, inTranscription)).join('');
+}
+
+function flattenPart(
+  part: string | SourceRuby,
+  inTranscription: boolean
+): string {
+  if (typeof part === 'string') {
+    return part;
+  }
+
+  return (inTranscription ? part.transcription : part.base).join('');
 }
