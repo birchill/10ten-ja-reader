@@ -540,8 +540,8 @@ async function sendMessageToAllTabs(message: BackgroundMessage): Promise<void> {
 // access to, Safari asks the user for access to that site. If they dismiss the
 // prompt, Safari asks again on the next query, so the prompt keeps coming back.
 // Filtering on URL only matches tabs we already have access to and doesn't
-// prompt. We only ever need those tabs since they're the only ones where our
-// content script can run.
+// prompt. We only ever need those tabs since Safari won't deliver our messages
+// to any other tab, even when our content script runs in one of its iframes.
 function queryTabs(
   queryInfo: Tabs.QueryQueryInfoType
 ): Promise<Array<Tabs.Tab>> {
