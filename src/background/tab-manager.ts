@@ -515,8 +515,11 @@ async function sendMessageToAllTabs(message: BackgroundMessage): Promise<void> {
       allTabs.push(...win.tabs);
     }
   } else {
-    const tabs = await queryTabs({});
-    allTabs.push(...tabs);
+    try {
+      allTabs.push(...(await queryTabs({})));
+    } catch (e) {
+      Bugsnag.leaveBreadcrumb('Error querying tabs', { error: e });
+    }
   }
 
   for (const tab of allTabs) {

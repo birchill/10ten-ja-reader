@@ -163,4 +163,27 @@ describe('TabManager', () => {
     await manager.toggle(config);
     expect(browserMock.windows.getAll).toHaveBeenCalled();
   });
+
+  it('finishes disabling on Safari when querying tabs fails', async () => {
+    isSafariMock.mockReturnValue(true);
+    const { remove } = browserMock.storage.local;
+    remove.mockClear();
+
+    const manager = new TabManager();
+    const config = {} as ContentConfigParams;
+    await manager.init(config);
+    await manager.toggle(config);
+
+    const listener = vi.fn<(enabled: boolean) => void>();
+    manager.addListener(listener);
+    listener.mockClear();
+
+    browserMock.tabs.query.mockRejectedValueOnce(
+      new Error('An unexpected error occurred')
+    );
+    await manager.toggle(config);
+
+    expect(remove).toHaveBeenCalledWith('enabled');
+    expect(listener).toHaveBeenCalledWith(false);
+  });
 });
