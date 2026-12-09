@@ -14,6 +14,10 @@ type MessageListener = (
   sender: Runtime.MessageSender
 ) => unknown;
 
+const { isSafariMock } = vi.hoisted(() => ({
+  isSafariMock: vi.fn<() => boolean>(() => false),
+}));
+
 const { browserMock, messageListeners } = vi.hoisted(() => {
   const messageListeners: Array<MessageListener> = [];
   const browserMock = {
@@ -39,8 +43,13 @@ const { browserMock, messageListeners } = vi.hoisted(() => {
         addListener:
           vi.fn<(listener: (details: { tabId: number }) => unknown) => void>(),
       },
-      query: vi.fn<() => Promise<Array<never>>>(() => Promise.resolve([])),
+      query: vi.fn<(queryInfo: object) => Promise<Array<never>>>(() =>
+        Promise.resolve([])
+      ),
       sendMessage: vi.fn<() => Promise<string>>(() => Promise.resolve('ok')),
+    },
+    windows: {
+      getAll: vi.fn<() => Promise<Array<never>>>(() => Promise.resolve([])),
     },
   };
 
@@ -56,11 +65,15 @@ vi.mock('@birchill/bugsnag-zero', () => ({
   },
 }));
 vi.mock('webextension-polyfill', () => ({ default: browserMock }));
+vi.mock('../utils/ua-utils', () => ({ isSafari: isSafariMock }));
 
 describe('TabManager', () => {
   afterEach(() => {
     vi.clearAllTimers();
     vi.useRealTimers();
+    isSafariMock.mockReturnValue(false);
+    browserMock.tabs.query.mockClear();
+    browserMock.windows.getAll.mockClear();
   });
 
   it('drops stale child frames when the root frame navigates', async () => {
@@ -115,5 +128,39 @@ describe('TabManager', () => {
     expect(set).toHaveBeenCalledWith({
       tablessStateChanged: expect.any(String),
     });
+  });
+
+  it('only queries tabs we can access on Safari', async () => {
+    isSafariMock.mockReturnValue(true);
+
+    const manager = new TabManager();
+    const config = {} as ContentConfigParams;
+    await manager.init(config);
+
+    // Enabling queries the active tabs
+    await manager.toggle(config);
+    expect(browserMock.tabs.query).toHaveBeenLastCalledWith({
+      active: true,
+      url: ['http://*/*', 'https://*/*'],
+    });
+
+    // Disabling messages every tab
+    await manager.toggle(config);
+    expect(browserMock.windows.getAll).not.toHaveBeenCalled();
+    expect(browserMock.tabs.query).toHaveBeenLastCalledWith({
+      url: ['http://*/*', 'https://*/*'],
+    });
+  });
+
+  it('queries every tab on other browsers', async () => {
+    const manager = new TabManager();
+    const config = {} as ContentConfigParams;
+    await manager.init(config);
+
+    await manager.toggle(config);
+    expect(browserMock.tabs.query).toHaveBeenLastCalledWith({ active: true });
+
+    await manager.toggle(config);
+    expect(browserMock.windows.getAll).toHaveBeenCalled();
   });
 });
