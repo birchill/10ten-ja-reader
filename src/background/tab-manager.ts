@@ -6,6 +6,7 @@ import browser from 'webextension-polyfill';
 import type { ContentConfigParams } from '../common/content-config-params';
 import { supportsTablessContent } from '../common/tabless-content';
 import { requestIdleCallback } from '../utils/request-idle-callback';
+import { isSafari } from '../utils/ua-utils';
 
 import type {
   BackgroundMessage,
@@ -144,7 +145,7 @@ export default class TabManager {
     // For now, we just do a single retry, two seconds later. If that fails,
     // I suppose the user will have to try again.
     const tryToEnable = async () => {
-      const tabs = await browser.tabs.query({ active: true });
+      const tabs = await queryTabs({ active: true });
       if (!tabs) {
         return;
       }
@@ -398,7 +399,7 @@ export default class TabManager {
       this.#tabsCleanupTask = requestIdleCallback(async () => {
         this.#tabsCleanupTask = undefined;
         try {
-          const allTabs = await browser.tabs.query({});
+          const allTabs = await queryTabs({});
           const ourTabs = Object.keys(this.#tabs).map(Number);
           for (const tabId of ourTabs) {
             if (!allTabs.some((t) => t.id === tabId)) {
@@ -486,7 +487,10 @@ async function sendMessageToAllTabs(message: BackgroundMessage): Promise<void> {
   // 2021-09-20: I think we prefer windows.getAll over tabs.query because
   // tabs.query is not particularly reliable (e.g. when the user is dragging
   // tabs it will fail).
-  if (browser.windows) {
+  //
+  // 2026-12-09: On Safari we use `queryTabs` instead so that we only see tabs
+  // we already have access to (see the comment there).
+  if (browser.windows && !isSafari()) {
     let windows: Array<Windows.Window> = [];
     const windowTypes: Array<Windows.MailWindowType> = ['normal'];
     // Firefox will just return an empty array if we pass a window type it
@@ -511,8 +515,11 @@ async function sendMessageToAllTabs(message: BackgroundMessage): Promise<void> {
       allTabs.push(...win.tabs);
     }
   } else {
-    const tabs = await browser.tabs.query({});
-    allTabs.push(...tabs);
+    try {
+      allTabs.push(...(await queryTabs({})));
+    } catch (e) {
+      Bugsnag.leaveBreadcrumb('Error querying tabs', { error: e });
+    }
   }
 
   for (const tab of allTabs) {
@@ -527,4 +534,21 @@ async function sendMessageToAllTabs(message: BackgroundMessage): Promise<void> {
       // connection failures here.
     });
   }
+}
+
+// When a tab query matches a tab on a site the user hasn't yet granted us
+// access to, Safari asks the user for access to that site. If they dismiss the
+// prompt, Safari asks again on the next query, so the prompt keeps coming back.
+// Filtering on URL only matches tabs we already have access to and doesn't
+// prompt. Safari only delivers our messages to tabs on sites the user has
+// allowed (even if our content script runs in an iframe from an allowed site
+// inside one of the other tabs), so those are the only tabs we need.
+function queryTabs(
+  queryInfo: Tabs.QueryQueryInfoType
+): Promise<Array<Tabs.Tab>> {
+  return browser.tabs.query(
+    isSafari()
+      ? { ...queryInfo, url: ['http://*/*', 'https://*/*'] }
+      : queryInfo
+  );
 }
