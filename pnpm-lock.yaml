@@ -43,8 +43,8 @@ importers:
         specifier: 9.1.1
         version: 9.1.1
       '@bugsnag/cli':
-        specifier: 3.10.7
-        version: 3.10.7
+        specifier: 3.10.8
+        version: 3.10.8
       '@changesets/cli':
         specifier: 3.1.0
         version: 3.1.0
@@ -287,8 +287,8 @@ packages:
   '@blazediff/core@1.10.0':
     resolution: {integrity: sha512-AOQff0zgR7cGsZL+4E7hVkmujoPUpm0J9xzWGWZj5wCjd3gmxESXAPfKyuzs93VdpQNFhHlBhfOjrcZ+XTERtQ==}
 
-  '@bugsnag/cli@3.10.7':
-    resolution: {integrity: sha512-2TH9PMfqvBstGi2B++L8f+uTx29rPirK4ohCNNpELovesny5pQhRKugezA9eP8vwvtAfTCuRuwkzGFTUHYyezg==}
+  '@bugsnag/cli@3.10.8':
+    resolution: {integrity: sha512-6gS5+hYq2ublVRRlZuzYgddGHPfBy8s+R9NKhVwTKftwbMP7AFGTU0ydI+9aFK9088FFTsjLS28kAfVw31Qqxg==}
     engines: {node: '>=18.0.0'}
     hasBin: true
 
@@ -5396,7 +5396,7 @@ snapshots:
 
   '@blazediff/core@1.10.0': {}
 
-  '@bugsnag/cli@3.10.7':
+  '@bugsnag/cli@3.10.8':
     dependencies:
       undici: 6.25.0
       yaml: 2.9.1
@@ -9928,7 +9928,7 @@ snapshots:
       deepmerge-ts: 7.1.5
       https-proxy-agent: 7.0.6(supports-color@8.1.1)
       undici: 6.25.0
-      ws: 8.22.0
+      ws: 8.23.0
     transitivePeerDependencies:
       - bare-abort-controller
       - bare-buffer
