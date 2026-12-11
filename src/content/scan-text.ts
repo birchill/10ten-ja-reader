@@ -560,15 +560,17 @@ function getOutermostRuby(node: Node): HTMLElement | null {
 
 /**
  * Detects breaks in the source context, so that a sentence doesn't run across
- * a block boundary or a line break.
+ * a block boundary.
  *
  * A break separates two visible text nodes that sit in different blocks or
- * have a visible <br> or block element between them.
+ * have a visible block element between them. Like the lookup, we don't stop at
+ * a <br>. pdf.js puts one after each line of its text layer, and in vertical
+ * text that can be after every character.
  */
 class BreakTracker {
   #lastBlock: Element | null = null;
   #seenText = false;
-  // A <br> or block element has come up since the last text node.
+  // A block element has come up since the last text node.
   #pendingBreak = false;
 
   /**
@@ -578,9 +580,9 @@ class BreakTracker {
   crossesBreak(node: Node): boolean {
     if (node.nodeType === Node.ELEMENT_NODE) {
       const element = node as Element;
-      // Treat a visible block element as a break, like <br>. Otherwise an empty
-      // block or an <hr> between two text nodes wouldn't split them.
-      if (isLineBreak(element) || isBlockBoundary(element)) {
+      // Treat a visible block element as a break. Otherwise an empty block or
+      // an <hr> between two text nodes wouldn't split them.
+      if (isBlockBoundary(element)) {
         this.#pendingBreak = true;
       }
       return false;
@@ -598,17 +600,6 @@ class BreakTracker {
     this.#pendingBreak = false;
     return crossed;
   }
-}
-
-function isLineBreak(element: Element): boolean {
-  // pdf.js puts a <br role="presentation"> after each line of its text layer.
-  // In vertical text, that can be after every character. These follow the
-  // page layout, not the text, so they don't end a sentence.
-  return (
-    element.tagName === 'BR' &&
-    element.getAttribute('role') !== 'presentation' &&
-    element.checkVisibility()
-  );
 }
 
 function getNearestBlock(node: Node): Element | null {
@@ -695,7 +686,7 @@ class SourceContextBuilder {
       const text = node.data.substring(offset, end);
       const lines = text.split(/\r\n|[\r\n]/);
       if (lines.length > 1 && keepsNewlines(node)) {
-        // Treat each newline like a <br>.
+        // Treat each newline as a break.
         lines.forEach((line, i) => {
           if (i > 0) {
             this.#target.push(SOURCE_BREAK);
