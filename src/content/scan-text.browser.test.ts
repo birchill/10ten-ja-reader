@@ -105,14 +105,17 @@ describe('scanText', () => {
     it('reads across line breaks, like the lookup', () => {
       container.innerHTML = '<p>今日は<br>いい天気です。<br>次の文</p>';
 
-      const result = scanFrom('天気');
+      const result = scanFrom('今日');
+      expect(result?.text).toBe('今日はいい天気です');
       expect(result?.sourceContext?.sentence).toEqual({
         text: '今日はいい天気です。',
-        offset: 5,
+        offset: 0,
         truncated: 'none',
       });
-      expect(result?.sourceContext?.excerpt.prelude).toEqual(['今日はいい']);
-      expect(result?.sourceContext?.excerpt.source).toEqual(['天気です。']);
+      expect(result?.sourceContext?.excerpt.prelude).toEqual([]);
+      expect(result?.sourceContext?.excerpt.source).toEqual([
+        '今日はいい天気です。',
+      ]);
     });
 
     it('stops at block elements with no text', () => {

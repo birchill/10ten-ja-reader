@@ -22,7 +22,8 @@ export type SourceContext = {
    *
    * It keeps about 40 characters on each side of the looked-up text. It stops
    * at the first sentence-ending mark, such as 。, even inside a quote. Like
-   * `sentence`, it also stops at block boundaries and line breaks.
+   * `sentence`, it also stops at block boundaries and at newlines in
+   * preformatted text.
    */
   excerpt: SourceExcerpt;
 
@@ -76,7 +77,8 @@ export type RawSourceContext = {
 export type RawSourcePart = string | SourceRuby | typeof SOURCE_BREAK;
 
 /**
- * Marks a block boundary or line break in a RawSourceContext.
+ * Marks a block boundary or a newline in preformatted text in a
+ * RawSourceContext.
  */
 export const SOURCE_BREAK = Symbol('source break');
 
