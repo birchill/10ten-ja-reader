@@ -102,17 +102,17 @@ describe('scanText', () => {
       expect(result?.sourceContext?.excerpt.source).toEqual(['本文の文']);
     });
 
-    it('stops at line breaks', () => {
-      container.innerHTML = '<p>一行目です<br>二行目の文<br>三行目</p>';
+    it('reads across line breaks, like the lookup', () => {
+      container.innerHTML = '<p>今日は<br>いい天気です。<br>次の文</p>';
 
-      const result = scanFrom('二行目', 1);
+      const result = scanFrom('天気');
       expect(result?.sourceContext?.sentence).toEqual({
-        text: '二行目の文',
-        offset: 1,
+        text: '今日はいい天気です。',
+        offset: 5,
         truncated: 'none',
       });
-      expect(result?.sourceContext?.excerpt.prelude).toEqual(['二']);
-      expect(result?.sourceContext?.excerpt.source).toEqual(['行目の文']);
+      expect(result?.sourceContext?.excerpt.prelude).toEqual(['今日はいい']);
+      expect(result?.sourceContext?.excerpt.source).toEqual(['天気です。']);
     });
 
     it('stops at block elements with no text', () => {
@@ -195,36 +195,32 @@ describe('scanText', () => {
       expect(result?.sourceContext?.sentence?.text).toBe('二行目です');
     });
 
-    it('ignores hidden line breaks', () => {
-      container.innerHTML =
-        '<p>一行目と<br style="display: none">同じ文です。</p>';
+    it.each([
+      { name: 'with', role: ' role="presentation"' },
+      { name: 'without', role: '' },
+    ])(
+      'reads across the line breaks in a pdf.js text layer $name a role',
+      ({ role }) => {
+        // Based on the pdf.js vertical text markup in get-text.browser.test.ts.
+        // pdf.js builds this markup without whitespace between the elements.
+        const chars = ['一', '生', '懸', '命', '、'];
+        container.innerHTML = `<div class="textLayer" style="width: 10px; height: 120px">${chars
+          .map(
+            (char, i) =>
+              `<span style="position: absolute; left: 1.764px; top: ${26.745 + i * 18.71}px; font-size: 16.5338px; font-family: monospace;" role="presentation" dir="ltr">${char}</span><br${role}>`
+          )
+          .join('')}</div>`;
 
-      expect(scanFrom('同じ')?.sourceContext?.sentence).toEqual({
-        text: '一行目と同じ文です。',
-        offset: 4,
-        truncated: 'none',
-      });
-    });
-
-    it('ignores the line breaks in a pdf.js text layer', () => {
-      // Based on the pdf.js vertical text markup in get-text.browser.test.ts.
-      // pdf.js builds this markup without whitespace between the elements.
-      const chars = ['一', '生', '懸', '命', '、'];
-      container.innerHTML = `<div class="textLayer" style="width: 10px; height: 120px">${chars
-        .map(
-          (char, i) =>
-            `<span style="position: absolute; left: 1.764px; top: ${26.745 + i * 18.71}px; font-size: 16.5338px; font-family: monospace;" role="presentation" dir="ltr">${char}</span><br role="presentation">`
-        )
-        .join('')}</div>`;
-
-      const result = scanFrom('一');
-      expect(result?.sourceContext?.sentence).toEqual({
-        text: '一生懸命、',
-        offset: 0,
-        truncated: 'none',
-      });
-      expect(result?.sourceContext?.excerpt.source).toEqual(['一生懸命、']);
-    });
+        const result = scanFrom('一');
+        expect(result?.text).toBe('一生懸命');
+        expect(result?.sourceContext?.sentence).toEqual({
+          text: '一生懸命、',
+          offset: 0,
+          truncated: 'none',
+        });
+        expect(result?.sourceContext?.excerpt.source).toEqual(['一生懸命、']);
+      }
+    );
 
     it('reads ruby base text and measures the offset within it', () => {
       container.innerHTML =
