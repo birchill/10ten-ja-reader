@@ -578,10 +578,9 @@ describe('getTextAtPoint (source context)', () => {
         offset: 0,
         truncated: 'none',
       });
-      // The flashcard excerpt still runs across the blocks.
-      expect(result?.sourceContext?.excerpt.prelude).toEqual([
-        '見出し段落です',
-      ]);
+      // The flashcard excerpt stops at the same blocks.
+      expect(result?.sourceContext?.excerpt.prelude).toEqual([]);
+      expect(result?.sourceContext?.excerpt.source).toEqual(['本文の文']);
     });
 
     it('stops at line breaks', () => {
@@ -595,6 +594,8 @@ describe('getTextAtPoint (source context)', () => {
         offset: 1,
         truncated: 'none',
       });
+      expect(result?.sourceContext?.excerpt.prelude).toEqual(['二']);
+      expect(result?.sourceContext?.excerpt.source).toEqual(['行目の文']);
     });
 
     it('stops at a block element with no text', () => {
@@ -661,9 +662,12 @@ describe('getTextAtPoint (source context)', () => {
         offset: 3,
         truncated: 'none',
       });
+      // The flashcard excerpt stops at the same newline.
+      expect(midSecondLine?.sourceContext?.excerpt.prelude).toEqual(['明日は']);
 
       const firstLine = getTextAtPoint({ point: getPoint(textNode, 0) });
       expect(firstLine?.sourceContext?.sentence?.text).toBe('今日は晴れ');
+      expect(firstLine?.sourceContext?.excerpt.source).toEqual(['今日は晴れ']);
     });
 
     it('ignores newlines that show as spaces', () => {
@@ -737,6 +741,7 @@ describe('getTextAtPoint (source context)', () => {
         offset: 0,
         truncated: 'none',
       });
+      expect(result?.sourceContext?.excerpt.source).toEqual(['一生懸命、']);
     });
 
     it('reads ruby base text and measures the offset within it', () => {
