@@ -29,17 +29,18 @@ describe('buildSourceContext', () => {
       expect(result.excerpt.sourceOffset).toBe(0);
     });
 
-    it('merges the strings either side of a break', () => {
+    it('stops at break markers', () => {
       const result = buildSourceContext(
         {
-          prelude: ['見出し', SOURCE_BREAK, '段落'],
-          source: ['本文'],
+          prelude: ['見出し', SOURCE_BREAK, '段落の'],
+          source: ['本文', SOURCE_BREAK, '次の行'],
           sourceOffset: 0,
         },
         2
       );
 
-      expect(result.excerpt.prelude).toEqual(['見出し段落']);
+      expect(result.excerpt.prelude).toEqual(['段落の']);
+      expect(result.excerpt.source).toEqual(['本文']);
     });
   });
 

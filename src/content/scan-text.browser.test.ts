@@ -97,20 +97,22 @@ describe('scanText', () => {
         offset: 0,
         truncated: 'none',
       });
-      // The flashcard context still runs across the blocks.
-      expect(result?.sourceContext?.excerpt.prelude).toEqual([
-        '見出し段落です',
-      ]);
+      // The flashcard excerpt stops at the same blocks.
+      expect(result?.sourceContext?.excerpt.prelude).toEqual([]);
+      expect(result?.sourceContext?.excerpt.source).toEqual(['本文の文']);
     });
 
     it('stops at line breaks', () => {
       container.innerHTML = '<p>一行目です<br>二行目の文<br>三行目</p>';
 
-      expect(scanFrom('二行目', 1)?.sourceContext?.sentence).toEqual({
+      const result = scanFrom('二行目', 1);
+      expect(result?.sourceContext?.sentence).toEqual({
         text: '二行目の文',
         offset: 1,
         truncated: 'none',
       });
+      expect(result?.sourceContext?.excerpt.prelude).toEqual(['二']);
+      expect(result?.sourceContext?.excerpt.source).toEqual(['行目の文']);
     });
 
     it('stops at block elements with no text', () => {
@@ -215,11 +217,13 @@ describe('scanText', () => {
         )
         .join('')}</div>`;
 
-      expect(scanFrom('一')?.sourceContext?.sentence).toEqual({
+      const result = scanFrom('一');
+      expect(result?.sourceContext?.sentence).toEqual({
         text: '一生懸命、',
         offset: 0,
         truncated: 'none',
       });
+      expect(result?.sourceContext?.excerpt.source).toEqual(['一生懸命、']);
     });
 
     it('reads ruby base text and measures the offset within it', () => {

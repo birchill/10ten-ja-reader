@@ -20,8 +20,9 @@ export type SourceContext = {
    * A short excerpt around the looked-up text that keeps any ruby, for
    * flashcards.
    *
-   * It keeps about 40 characters on each side of the looked-up text and stops
-   * at the first sentence-ending mark, such as 。, even inside a quote.
+   * It keeps about 40 characters on each side of the looked-up text. It stops
+   * at the first sentence-ending mark, such as 。, even inside a quote. Like
+   * `sentence`, it also stops at block boundaries and line breaks.
    */
   excerpt: SourceExcerpt;
 
@@ -101,10 +102,10 @@ export function buildSourceContext(
   // also cut the text to a short excerpt.
   const sentence = extractContextSentence(rawContext);
 
-  // The excerpt doesn't stop at blocks or line breaks, so drop the break
-  // markers.
-  let prelude = rawContext.prelude.filter(isNotBreak);
-  let source = rawContext.source.filter(isNotBreak);
+  // Stop the excerpt at the nearest break on each side, as for the sentence.
+  const { inTranscription, sourceOffset } = rawContext;
+  let prelude = trimPreludeByBreaks(rawContext.prelude);
+  let source = trimSourceByBreaks(rawContext.source);
 
   // Merge adjacent strings
   prelude = mergeAdjacentStrings(prelude);
@@ -125,7 +126,6 @@ export function buildSourceContext(
   prelude = trimPreludeByMaxLength(prelude);
   source = trimSourceByMaxLength(source, textLen);
 
-  const { inTranscription, sourceOffset } = rawContext;
   return {
     inTranscription,
     excerpt: { prelude, source, sourceOffset },
@@ -135,6 +135,29 @@ export function buildSourceContext(
 
 function isNotBreak(part: RawSourcePart): part is string | SourceRuby {
   return part !== SOURCE_BREAK;
+}
+
+// ----------------------------------------------------------------------------
+//
+// Breaks
+//
+// ----------------------------------------------------------------------------
+
+function trimPreludeByBreaks(
+  prelude: Array<RawSourcePart>
+): Array<string | SourceRuby> {
+  return prelude
+    .slice(prelude.lastIndexOf(SOURCE_BREAK) + 1)
+    .filter(isNotBreak);
+}
+
+function trimSourceByBreaks(
+  source: Array<RawSourcePart>
+): Array<string | SourceRuby> {
+  const breakIndex = source.indexOf(SOURCE_BREAK);
+  return (breakIndex === -1 ? source : source.slice(0, breakIndex)).filter(
+    isNotBreak
+  );
 }
 
 // ----------------------------------------------------------------------------
