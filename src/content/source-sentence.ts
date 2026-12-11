@@ -1,3 +1,5 @@
+import { isHighSurrogate, isLowSurrogate } from '../utils/utf16';
+
 import { createCharSetChecker } from './flashcards/context-utils';
 
 export type SourceSentence = {
@@ -290,12 +292,4 @@ function toSentenceTruncation(
     return 'start';
   }
   return cutEnd ? 'end' : 'none';
-}
-
-function isLowSurrogate(code: number): boolean {
-  return code >= 0xdc00 && code <= 0xdfff;
-}
-
-function isHighSurrogate(code: number): boolean {
-  return code >= 0xd800 && code <= 0xdbff;
 }

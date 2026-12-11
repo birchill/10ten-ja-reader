@@ -1,3 +1,5 @@
+import { isHighSurrogate, isLowSurrogate } from './utf16';
+
 /**
  * Gets a Range for a single codepoint given a character offset and optional
  * direction.
@@ -59,14 +61,6 @@ export function getRangeForSingleCodepoint({
   range.setEnd(source, Math.min(Math.max(offset, end, 0), source.data.length));
 
   return range;
-}
-
-function isLowSurrogate(codepoint: number): boolean {
-  return codepoint >= 0xdc00 && codepoint <= 0xdfff;
-}
-
-function isHighSurrogate(codepoint: number): boolean {
-  return codepoint >= 0xd800 && codepoint <= 0xdbff;
 }
 
 export function getBboxForSingleCodepointRange(
