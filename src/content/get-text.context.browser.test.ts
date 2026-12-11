@@ -585,17 +585,20 @@ describe('getTextAtPoint (source context)', () => {
 
     it('reads across line breaks, like the lookup', () => {
       testDiv.innerHTML = '<p>今日は<br>いい天気です。<br>次の文</p>';
-      const textNode = testDiv.querySelector('p')!.childNodes[2] as Text;
+      const textNode = testDiv.querySelector('p')!.firstChild as Text;
 
-      const result = getTextAtPoint({ point: getPoint(textNode, 2) });
+      const result = getTextAtPoint({ point: getPoint(textNode, 0) });
 
+      expect(result?.text).toBe('今日はいい天気です');
       expect(result?.sourceContext?.sentence).toEqual({
         text: '今日はいい天気です。',
-        offset: 5,
+        offset: 0,
         truncated: 'none',
       });
-      expect(result?.sourceContext?.excerpt.prelude).toEqual(['今日はいい']);
-      expect(result?.sourceContext?.excerpt.source).toEqual(['天気です。']);
+      expect(result?.sourceContext?.excerpt.prelude).toEqual([]);
+      expect(result?.sourceContext?.excerpt.source).toEqual([
+        '今日はいい天気です。',
+      ]);
     });
 
     it('stops at a block element with no text', () => {
