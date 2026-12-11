@@ -8,11 +8,11 @@
     "description": "Explanation of toolbar button to turn 10ten reader on or off"
   },
   "command_toggle_disabled": {
-    "message": "10ten readerオフ",
+    "message": "10ten reader オフ",
     "description": "Tooltip for toolbar button when disabled."
   },
   "command_toggle_downloading": {
-    "message": "$datatype$をダウンロード中 $progress$…",
+    "message": "$datatype$を読み込み中 $progress$…",
     "description": "Tooltip for toolbar button when downloading updates.",
     "placeholders": {
       "datatype": { "content": "$1", "example": "radical data" },
@@ -20,11 +20,11 @@
     }
   },
   "command_toggle_enabled": {
-    "message": "10ten readerオン",
+    "message": "10ten reader オン",
     "description": "Tooltip for toolbar button when enabled."
   },
   "command_toggle_loading": {
-    "message": "10ten reader読み込み中...",
+    "message": "10ten reader 読み込み中...",
     "description": "Tooltip for toolbar button when loading."
   },
   "command_toggle_update_error": {
@@ -1263,7 +1263,7 @@
     "description": "Label used to describe senses with the 'obsc' (obscure) annotation"
   },
   "misc_label_on_mim": {
-    "message": "オノマトペ",
+    "message": "擬音語",
     "description": "Label used to describe senses with the 'on-mim' (onomatopoeia) annotation"
   },
   "misc_label_organization": {
@@ -1367,7 +1367,7 @@
     "description": "Label for displaying the pitch accent using box outlines to show high and low"
   },
   "options_accent_display_binary_high_contrast": {
-    "message": "高低表記（高コントラスト）",
+    "message": "高低表記 （高コントラスト）",
     "description": "Label for displaying the pitch accent using box outlines with higher contrast"
   },
   "options_accent_display_downstep": {
@@ -1391,11 +1391,11 @@
     "description": "Descriptive text used for other browsers which do not permit configuring extension keys from the extension itself."
   },
   "options_browser_commands_no_toggle_key_chrome": {
-    "message": "このショートカットキーを変更するには、chrome://extensions/shortcuts にアクセスしてください。",
+    "message": "このショートカットキーを変更するには、 chrome://extensions/shortcuts にアクセスしてください。",
     "description": "Descriptive text used for Chrome which does not permit configuring extension keys from the extension itself."
   },
   "options_browser_commands_no_toggle_key_edge": {
-    "message": "このショートカットキーを変更するには、edge://extensions/shortcuts にアクセスしてください。",
+    "message": "このショートカットキーを変更するには、 edge://extensions/shortcuts にアクセスしてください。",
     "description": "Descriptive text used for Edge which does not permit configuring extension keys from the extension itself."
   },
   "options_bushu_data_name": {
@@ -1500,7 +1500,7 @@
     "description": "Label for button to disable the toggle shortcut"
   },
   "options_downloading_data": {
-    "message": "$datatype$バージョン $version$ をダウンロード中 $progress$…",
+    "message": "$datatype$バージョン $version$ を読み込み中 $progress$…",
     "description": "Label while we are downloading updates",
     "placeholders": {
       "datatype": { "content": "$1", "example": "kanji data" },
@@ -1525,11 +1525,11 @@
     "description": "Shown while the automatic reporting setting is being read."
   },
   "options_error_reporting_contents": {
-    "message": "レポートには、エラーの詳細、直近の診断イベント、ブラウザーや10tenのバージョンなどの技術情報、同じインストール環境からのレポートを関連付けるランダムなインストール識別子が含まれます。",
+    "message": "レポートには、エラーの詳細、直近の診断イベント、ブラウザーや 10ten のバージョンなどの技術情報、同じインストール環境からのレポートを関連付けるランダムなインストール識別子が含まれます。",
     "description": "Disclosure of what error reports contain. Followed by a link to the privacy policy. Must not suggest reports are anonymous."
   },
   "options_error_reporting_description": {
-    "message": "辞書のダウンロードに失敗した場合など、問題が発生したときに、10tenはレポートを送信して、問題の発見と修正に役立てることができます。エラー報告は任意で、オフにしても10tenの動作は変わりません。",
+    "message": "辞書のダウンロードに失敗した場合など、問題が発生したときに、10ten はレポートを送信して、問題の発見と修正に役立てることができます。エラー報告は任意で、オフにしても 10ten の動作は変わりません。",
     "description": "Explanation of what automatic error reporting is for."
   },
   "options_error_reporting_disabled_by_organization": {
@@ -1655,7 +1655,7 @@
     "description": "Status shown after copying the reporting installation ID."
   },
   "options_installation_id_copy": {
-    "message": "IDをコピー",
+    "message": "ID をコピー",
     "description": "Button to copy the reporting installation ID."
   },
   "options_installation_id_copy_failed": {
@@ -1663,7 +1663,7 @@
     "description": "Status shown when copying the reporting installation ID fails."
   },
   "options_installation_id_description": {
-    "message": "このインストール環境で発生した問題について$contact$の際は、関連するエラー報告を確認できるよう、このIDをお知らせください。",
+    "message": "このインストール環境で発生した問題について$contact$の際は、関連するエラー報告を確認できるよう、この ID をお知らせください。",
     "description": "Explains how sharing the installation ID helps support find reports related to a problem. The contact placeholder is an email link.",
     "placeholders": {
       "contact": { "content": "$1", "example": "お問い合わせ" }
@@ -1802,7 +1802,7 @@
     "description": "Keyboard shortcut label. Plays or stops readings in the Words and Names tabs, or the stroke animation in the Kanji tab."
   },
   "options_pos_display_code": {
-    "message": "辞書コード（例：「v5r」）",
+    "message": "辞書コード（例 ：「v5r」）",
     "description": "Label for simply display dictionary part-of-speech codes"
   },
   "options_pos_display_expl": {
@@ -1822,12 +1822,12 @@
     "description": "Link to the privacy policy."
   },
   "options_report_notice_body_one": {
-    "message": "10tenはこの端末に $count$ 件のエラー報告を保存しました。このレポートはまだ送信されていません。送信していただくと、問題の調査や信頼性の向上に役立ちます。",
+    "message": "10ten はこの端末に $count$ 件のエラー報告を保存しました。このレポートはまだ送信されていません。送信していただくと、問題の調査や信頼性の向上に役立ちます。",
     "description": "Notice text when one report is saved.",
     "placeholders": { "count": { "content": "$1", "example": "3" } }
   },
   "options_report_notice_body_other": {
-    "message": "10tenはこの端末に $count$ 件のエラー報告を保存しました。これらのレポートはまだ送信されていません。送信していただくと、問題の調査や信頼性の向上に役立ちます。",
+    "message": "10ten はこの端末に $count$ 件のエラー報告を保存しました。これらのレポートはまだ送信されていません。送信していただくと、問題の調査や信頼性の向上に役立ちます。",
     "description": "Notice text when several reports are saved.",
     "placeholders": { "count": { "content": "$1", "example": "3" } }
   },
@@ -1844,7 +1844,7 @@
     "description": "Encourages turning on automatic reporting."
   },
   "options_report_notice_heading": {
-    "message": "10ten Japanese Readerの改善にご協力ください",
+    "message": "10ten Japanese Reader の改善にご協力ください",
     "description": "Heading of the notice about saved reports at the top of the options page."
   },
   "options_report_notice_ok": {
@@ -1911,11 +1911,11 @@
     "description": "Label for where a report would be sent."
   },
   "options_saved_report_destination_bugsnag": {
-    "message": "Bugsnagエラー監視サービス（notify.bugsnag.com）",
+    "message": "Bugsnag エラー監視サービス（notify.bugsnag.com）",
     "description": "The error monitoring service that receives most reports."
   },
   "options_saved_report_destination_download": {
-    "message": "10tenダウンロード診断サービス（data.10ten.life）",
+    "message": "10ten ダウンロード診断サービス（data.10ten.life）",
     "description": "10ten’s own service that receives dictionary and exchange rate download failure reports."
   },
   "options_saved_report_download_network": {
@@ -2003,7 +2003,7 @@
     "description": "Local delivery status of a saved report that this version cannot send."
   },
   "options_saved_report_version": {
-    "message": "10tenのバージョン",
+    "message": "10ten のバージョン",
     "description": "Label for the extension version that recorded the error."
   },
   "options_saved_reports_cancel": {
@@ -2059,7 +2059,7 @@
     "description": "Explains saved reports when an administrator has disabled sending."
   },
   "options_saved_reports_description_off": {
-    "message": "自動送信がオフの間、10tenは最近のエラー報告を最大 10 件までこの端末に保存します。内容を確認して、送信するかどうかを選べます。",
+    "message": "自動送信がオフの間、10ten は最近のエラー報告を最大 10 件までこの端末に保存します。内容を確認して、送信するかどうかを選べます。",
     "description": "Explains local report storage while automatic reporting is off."
   },
   "options_saved_reports_description_on": {
@@ -2091,7 +2091,7 @@
     "description": "Shown when an administrator has disabled saving reports on the device."
   },
   "options_saved_reports_unsupported": {
-    "message": "新しいバージョンの10tenで保存されたレポートは表示できません。",
+    "message": "新しいバージョンの 10ten で保存されたレポートは表示できません。",
     "description": "Shown when saved reports use a format from a newer version."
   },
   "options_saved_reports_viewer_intro": {
