@@ -24,7 +24,7 @@
     "description": "Tooltip for toolbar button when enabled."
   },
   "command_toggle_loading": {
-    "message": "10ten reader 読み込み中...",
+    "message": "10ten reader ロード中...",
     "description": "Tooltip for toolbar button when loading."
   },
   "command_toggle_update_error": {
@@ -49,7 +49,7 @@
     "description": "Overlay shown after copying a word to the clipboard."
   },
   "content_copy_error": {
-    "message": "コピーに失敗しました",
+    "message": "コピーが失敗しました",
     "description": "Message shown in overlay when we couldn't copy to the clipboard"
   },
   "content_copy_keys_entry_label": {
@@ -65,7 +65,7 @@
     "description": "Label for key to copy a single kanji character to the clipboard"
   },
   "content_copy_keys_label": {
-    "message": "コピー：",
+    "message": "コピー:",
     "description": "Label at start of row describing keys for copying information to the clipboard"
   },
   "content_copy_keys_next_label": {
@@ -215,7 +215,7 @@
     "placeholders": { "src": { "content": "$1", "example": "御久しぶり" } }
   },
   "content_stop_readings_label": {
-    "message": "再生を停止",
+    "message": "読み方を停止",
     "description": "Button label and title for stopping reading audio while it loads or plays"
   },
   "content_stroke_animation_play": {
@@ -232,7 +232,7 @@
     "placeholders": { "content": { "content": "$1", "example": "光" } }
   },
   "currency_data_updated_label": {
-    "message": "$updated$更新",
+    "message": "$updated$に更新済み",
     "description": "Caption added to popup explaining when the currency data was last refreshed",
     "placeholders": {
       "updated": { "content": "$1", "example": "Sep 16, 2021, 10:03 AM" }
@@ -240,7 +240,7 @@
   },
   "deinflect_adv": { "message": "副詞" },
   "deinflect_alternate": {
-    "message": " または ",
+    "message": "又は",
     "description": "Separator to use between de-inflection reasons when there are multiple possibilities"
   },
   "deinflect_ba": { "message": "ば形" },
@@ -329,15 +329,15 @@
     "description": "Label used to describe senses whose dialect is 'tsug' (Tsugaru dialect)"
   },
   "entry_priority_label_high": {
-    "message": "非常に高頻度の単語",
+    "message": "非常に頻出",
     "description": "Tooltip label used when user hovers over the filled star icon (★) to indicate a very frequent word"
   },
   "entry_priority_label_regular": {
-    "message": "ある程度高頻度の単語",
+    "message": "やや頻出",
     "description": "Tooltip label used when user hovers over the unfilled star icon (☆) to indicate a somewhat frequent word"
   },
   "error_command_could_not_parse": {
-    "message": "「 $command$ 」を解析できませんでした",
+    "message": "「 $command$ 」の構文解析が失敗しました",
     "placeholders": { "command": { "content": "$1", "example": "Ctrl+T " } }
   },
   "error_command_disallowed_modifier_key": {
@@ -359,11 +359,11 @@
     "message": "設定された修飾キーが多すぎます"
   },
   "error_loading_dictionary": {
-    "message": "辞書の読み込みに失敗しました。もう一度有効にしてみてください。",
+    "message": "辞書の読み込みが失敗しました。もう一度有効にしてみてください。",
     "description": "Tooltip shown when the dictionary fails to load"
   },
   "extension_description": {
-    "message": "単語にマウスカーソルを合わせるだけで、日英辞書を引けます。",
+    "message": "単語の上にマウスのカーソルを合わせたら日英辞書を引く。",
     "description": "Description of the what the extension does."
   },
   "field_label_agric": {
@@ -427,7 +427,7 @@
     "description": "Label applied to senses with the 'bus' field"
   },
   "field_label_cards": {
-    "message": "カードゲーム",
+    "message": "歌留多、トランプ",
     "description": "Label applied to senses with the 'cards' field"
   },
   "field_label_chem": {
@@ -491,7 +491,7 @@
     "description": "Label applied to senses with the 'ent' field"
   },
   "field_label_figskt": {
-    "message": "フィギュアスケート",
+    "message": "フィギュア",
     "description": "Label applied to senses with the 'figskt' field"
   },
   "field_label_film": {
@@ -507,7 +507,7 @@
     "description": "Label applied to senses with the 'fish' field"
   },
   "field_label_food": {
-    "message": "料理",
+    "message": "食品",
     "description": "Label applied to senses with the 'food' field"
   },
   "field_label_gardn": {
@@ -575,7 +575,7 @@
     "description": "Label applied to senses with the 'ling' field"
   },
   "field_label_logic": {
-    "message": "論理学",
+    "message": "論理",
     "description": "Label applied to senses with the 'logic' field"
   },
   "field_label_MA": {
@@ -651,7 +651,7 @@
     "description": "Label applied to senses with the 'phil' field"
   },
   "field_label_photo": {
-    "message": "写真",
+    "message": "撮影",
     "description": "Label applied to senses with the 'photo' field"
   },
   "field_label_physics": {
@@ -715,7 +715,7 @@
     "description": "Label applied to senses with the 'stat' field"
   },
   "field_label_stockm": {
-    "message": "株式",
+    "message": "株",
     "description": "Label applied to senses with the 'stockm' field"
   },
   "field_label_sumo": {
@@ -819,7 +819,7 @@
     "description": "Label used to describe senses whose source language is 'ain' (Ainu)"
   },
   "lang_label_alg": {
-    "message": "アルゴンキン語族",
+    "message": "アルゴンキン語",
     "description": "Label used to describe senses whose source language is 'alg' (Algonquian)"
   },
   "lang_label_am": {
@@ -983,7 +983,7 @@
     "description": "Label used to describe senses whose source language is 'mnc' (Manchu)"
   },
   "lang_label_mo": {
-    "message": "モルドバ語",
+    "message": "モルダビア語",
     "description": "Label used to describe senses whose source language is 'mo' (Moldavian)"
   },
   "lang_label_ms": {
@@ -1211,7 +1211,7 @@
     "description": "Label used to describe senses with the 'group' (musical group, band etc.) annotation"
   },
   "misc_label_hist": {
-    "message": "歴史用語",
+    "message": "歴史的",
     "description": "Label used to describe senses with the 'hist' (historical) annotation"
   },
   "misc_label_hon": {
@@ -1247,7 +1247,7 @@
     "description": "Label used to describe senses with the 'myth' (mythology) annotation"
   },
   "misc_label_net_sl": {
-    "message": "ネットスラング",
+    "message": "インターネットスラング",
     "description": "Label used to describe senses with the 'net-sl' (Internet slang) annotation"
   },
   "misc_label_obj": {
@@ -1367,7 +1367,7 @@
     "description": "Label for displaying the pitch accent using box outlines to show high and low"
   },
   "options_accent_display_binary_high_contrast": {
-    "message": "高低表記 （高コントラスト）",
+    "message": "高低表記 （高いコントラスト）",
     "description": "Label for displaying the pitch accent using box outlines with higher contrast"
   },
   "options_accent_display_downstep": {
@@ -1387,7 +1387,7 @@
     "description": "Label for the checkbox that turns on automatic error reporting."
   },
   "options_browser_commands_no_toggle_key": {
-    "message": "お使いのブラウザーでは、このショートカットキーを変更できません。",
+    "message": "お使いになっているブラウザーではこのショートカットキーを変更していただけません。",
     "description": "Descriptive text used for other browsers which do not permit configuring extension keys from the extension itself."
   },
   "options_browser_commands_no_toggle_key_chrome": {
@@ -1435,14 +1435,14 @@
     "description": "Label for the special item to disable currency conversion"
   },
   "options_data_series_date_only": {
-    "message": "$generated$に生成された $source$ のデータに基づいています。",
+    "message": "$generated$に生成された $source$ のデータに基づいている。",
     "placeholders": {
       "source": { "content": "$1", "example": "KANJIDIC" },
       "generated": { "content": "$2", "example": "2019-10-19" }
     }
   },
   "options_data_series_version_and_date": {
-    "message": "$generated$に生成された $source$  $version$ のデータに基づいています。",
+    "message": "$generated$に生成された $source$  $version$ のデータに基づいている。",
     "placeholders": {
       "source": { "content": "$1", "example": "KANJIDIC" },
       "version": { "content": "$2", "example": "2019-282" },
@@ -1484,7 +1484,7 @@
     }
   },
   "options_db_update_quota_error": {
-    "message": "データベースを更新するための空き容量が不足しています（約 $quota$ 利用可能）",
+    "message": "ディスクの空き容量が不足しています。(およそ $quota$ 利用可)",
     "description": "Label when we failed to update the data for some reason",
     "placeholders": {
       "quota": {
@@ -1571,7 +1571,7 @@
     "description": "Button to retry an error reporting operation."
   },
   "options_expand_all_entries": {
-    "message": "すべての項目を展開する",
+    "message": "すべての結果を展開する",
     "description": "Leading text for options to automatically expand word or kanji entries"
   },
   "options_expand_kanji_label": {
@@ -1583,11 +1583,11 @@
     "description": "Label for checkbox to enable automatically expanding word entries"
   },
   "options_font_face_bundled": {
-    "message": "同梱フォント",
+    "message": "搭載フォント",
     "description": "Label for bundled font option."
   },
   "options_font_face_label": {
-    "message": "フォント",
+    "message": "フォントフェイス",
     "description": "Label for font face drop-down."
   },
   "options_font_face_system": {
@@ -1599,7 +1599,7 @@
     "description": "Label for font size drop-down."
   },
   "options_font_size_large": {
-    "message": "大",
+    "message": "大きい",
     "description": "Label for larger font size option."
   },
   "options_font_size_normal": {
@@ -1607,7 +1607,7 @@
     "description": "Label for default font size option."
   },
   "options_font_size_small": {
-    "message": "小",
+    "message": "小さい",
     "description": "Label for smaller font size option."
   },
   "options_font_size_xl": {
@@ -1623,7 +1623,7 @@
     "description": "Heading for common preferences."
   },
   "options_handedness_label": {
-    "message": "利き手：",
+    "message": "利き手:",
     "description": "Leading text for options for handedness of user."
   },
   "options_handedness_option_left": {
@@ -1638,7 +1638,9 @@
     "message": "未設定",
     "description": "Option to have handedness unset, so _no_ extra space will be displayed between moon and earth on either side when in vertical reading mode."
   },
-  "options_highlight_matched_text": { "message": "一致した文字列をハイライト" },
+  "options_highlight_matched_text": {
+    "message": "照合される文字列をハイライト"
+  },
   "options_highlight_style_blue": { "message": "青" },
   "options_highlight_style_label": {
     "message": "文字ハイライトのスタイル",
@@ -1663,7 +1665,7 @@
     "description": "Status shown when copying the reporting installation ID fails."
   },
   "options_installation_id_description": {
-    "message": "このインストール環境で発生した問題について$contact$の際は、関連するエラー報告を確認できるよう、この ID をお知らせください。",
+    "message": "このインストール環境で発生した問題について$contact$の際は、関連するエラーレポートを確認できるよう、この ID をお知らせください。",
     "description": "Explains how sharing the installation ID helps support find reports related to a problem. The contact placeholder is an email link.",
     "placeholders": {
       "contact": { "content": "$1", "example": "お問い合わせ" }
@@ -1691,7 +1693,7 @@
     "description": "Heading for options to configure what information is displayed from the kanji dictionary"
   },
   "options_key_alternative": {
-    "message": "または",
+    "message": "・",
     "description": "The delimeter used between alternative popup keys"
   },
   "options_keyboard_heading": {
@@ -1706,7 +1708,7 @@
     "message": "単語の場合、英語の定義は常に表示されます。"
   },
   "options_lang_warning_change_lang_redownload": {
-    "message": "言語を変更すると、対応するデータファイルが再ダウンロードされます。"
+    "message": "言語を変更する際、データファイルが再ダウンロードされます。"
   },
   "options_lang_warning_names_en_only": {
     "message": "名称辞典のデータは英語のみとなっております。"
@@ -1714,25 +1716,23 @@
   "options_lang_warning_other_lang_when_available": {
     "message": "英語以外の言語の定義は、利用可能な場合にのみ表示されます。"
   },
-  "options_lang_warning_please_note": {
-    "message": "以下の点にご注意ください："
-  },
+  "options_lang_warning_please_note": { "message": "ご了承ください：" },
   "options_lang_warning_temporary_en_fallback": {
-    "message": "言語データの更新中は、英語の定義が一時的に使われることがあります。"
+    "message": "単語データを更新する途中、英語のデータが一時的に利用されることがあります。"
   },
   "options_lang_words_only": {
     "message": "（単語データのみ）",
     "description": "Annotation added to language labels for languages where only the word data has been translated (i.e. but not the kanji data)"
   },
   "options_last_database_check": {
-    "message": "最終確認 $lastcheck$",
+    "message": "更新確認時刻 $lastcheck$",
     "description": "Status to show when we last checked for an update",
     "placeholders": {
       "lastcheck": { "content": "$1", "example": "2019-10-12" }
     }
   },
   "options_lookup_kanji_tooltip": {
-    "message": "「Shift」は、「ポップアップを表示」のキーとして設定されている場合、「漢字のみを調べる」用には選択できません。",
+    "message": "「Shift」は、「ポップアップを表示」のキーとして設定されている場合、「漢字の結果のみ調べる」用には選択できません。",
     "description": "Tooltip explaining why the checkbox for activating Shift for kanji lookup is disabled"
   },
   "options_lookup_puck_heading": {
@@ -1772,14 +1772,14 @@
     "message": "タブ区切りフィールドをコピーする"
   },
   "options_popup_copy_next": { "message": "次の項目を選択する" },
-  "options_popup_copy_word_kanji": { "message": "単語または漢字をコピーする" },
+  "options_popup_copy_word_kanji": { "message": "単語又は漢字をコピーする" },
   "options_popup_expand_popup": { "message": "ポップアップを展開する" },
   "options_popup_interactivity_heading": {
-    "message": "ポップアップの操作",
+    "message": "ポップアップの双方向性",
     "description": "Heading for the section for configuring popup interactivity features"
   },
   "options_popup_kanji_lookup": {
-    "message": "漢字のみを調べる",
+    "message": "漢字の結果のみ調べる",
     "description": "Label for the key to force looking up the kanji dictionary only"
   },
   "options_popup_keys_subheading": { "message": "ポップアップキー" },
@@ -1790,7 +1790,7 @@
   "options_popup_pin_popup": { "message": "ポップアップをピン留めする" },
   "options_popup_start_copy": { "message": "コピーモードを有効にする" },
   "options_popup_style_heading": {
-    "message": "ポップアップの外観",
+    "message": "ポップアップ外観",
     "description": "Heading for options to configure popup display"
   },
   "options_popup_switch_dictionaries": { "message": "辞書を切り替える" },
@@ -1868,7 +1868,7 @@
     "description": "Label for the number of times sending was attempted."
   },
   "options_saved_report_category_download": {
-    "message": "ダウンロード失敗",
+    "message": "ダウンロード障害",
     "description": "Kind of saved report: a failed download."
   },
   "options_saved_report_category_error": {
@@ -1983,11 +1983,11 @@
     "description": "Part of the extension that recorded an error: the options page."
   },
   "options_saved_report_state_failed": {
-    "message": "送信失敗",
+    "message": "送信できませんでした",
     "description": "Local delivery status of a saved report."
   },
   "options_saved_report_state_interrupted": {
-    "message": "送信中断",
+    "message": "送信が中断されました",
     "description": "Local delivery status of a saved report whose sending was interrupted, e.g. by closing the browser."
   },
   "options_saved_report_state_ready": {
@@ -1999,7 +1999,7 @@
     "description": "Local delivery status of a saved report."
   },
   "options_saved_report_state_unsupported": {
-    "message": "送信不可",
+    "message": "送信できません",
     "description": "Local delivery status of a saved report that this version cannot send."
   },
   "options_saved_report_version": {
@@ -2063,7 +2063,7 @@
     "description": "Explains local report storage while automatic reporting is off."
   },
   "options_saved_reports_description_on": {
-    "message": "これらのレポートは、自動エラー報告がオフだったときに保存されたか、その時点で送信できなかったものです。新しいレポートは発生時に送信されます。",
+    "message": "これらのレポートは、自動報告がオフだったときに保存されたか、その時点で送信できなかったものです。新しいレポートは発生時に送信されます。",
     "description": "Explains saved reports that remain after automatic reporting was turned on."
   },
   "options_saved_reports_heading": {
@@ -2071,7 +2071,7 @@
     "description": "Heading for reports saved on this device."
   },
   "options_saved_reports_hide": {
-    "message": "レポートを非表示",
+    "message": "レポートを隠す",
     "description": "Collapses the list of saved reports."
   },
   "options_saved_reports_load_failed": {
@@ -2221,7 +2221,7 @@
   "options_show_popup_subheading": { "message": "ポップアップを表示" },
   "options_show_popup_text_subheading": { "message": "テキスト" },
   "options_show_priority": {
-    "message": "非常に高頻度の単語（★）およびある程度高頻度の単語（☆）のマーカーを表示",
+    "message": "非常に頻出する単語（★）およびやや頻出する単語（☆）のマーカーを表示",
     "description": "Label for enabling the ★ and ☆ markers next to dictionary headwords to indicate they occur frequently  or somewhat frequently respectively"
   },
   "options_show_puck_label": {
@@ -2246,7 +2246,7 @@
     "description": "Label for enabling display of WaniKani level information alongside kanji headwords"
   },
   "options_simplified_copy": {
-    "message": "簡略化した項目をコピー",
+    "message": "簡略化されたエントリーをコピー",
     "description": "Heading for the section for configuring the copy to clipboard feature"
   },
   "options_stroke_data_source": {
@@ -2495,7 +2495,7 @@
     "description": "Short part-of-speech label shown next to Ichidan verb entries"
   },
   "pos_label_v1_s": {
-    "message": "動一（くれる）",
+    "message": "動一(くれる)",
     "description": "Short part-of-speech label shown next to Ichidan verb - kureru special class entries"
   },
   "pos_label_v2a_s": {
@@ -2627,7 +2627,7 @@
     "description": "Short part-of-speech label shown next to Yodan verb with 'tsu' ending (archaic) entries"
   },
   "pos_label_v5aru": {
-    "message": "動ラ五（なさる等）",
+    "message": "動ラ五変格",
     "description": "Short part-of-speech label shown next to Godan verb - -aru special class entries"
   },
   "pos_label_v5b": {
@@ -2643,7 +2643,7 @@
     "description": "Short part-of-speech label shown next to Godan verb with 'ku' ending entries"
   },
   "pos_label_v5k_s": {
-    "message": "動カ五（行く）",
+    "message": "動カ五変格",
     "description": "Short part-of-speech label shown next to Godan verb - Iku/Yuku special class entries"
   },
   "pos_label_v5m": {
@@ -2675,11 +2675,11 @@
     "description": "Short part-of-speech label shown next to Godan verb with 'u' ending entries"
   },
   "pos_label_v5u_s": {
-    "message": "動ワ五（問う等）",
+    "message": "動ワ五",
     "description": "Short part-of-speech label shown next to Godan verb with 'u' ending (special class) entries"
   },
   "pos_label_v5uru": {
-    "message": "動（うる）",
+    "message": "動",
     "description": "Short part-of-speech label shown next to Godan verb - Uru old class verb (old form of Eru) entries (this doesn't appear to be used)"
   },
   "pos_label_vi": {
@@ -2779,11 +2779,11 @@
       "page": { "content": "$3", "example": "234" }
     }
   },
-  "shogi_dest_same": { "message": "直前と同じマス" },
-  "shogi_dest_same_suffix": { "message": "（直前と同じマス）" },
+  "shogi_dest_same": { "message": "同じ場所" },
+  "shogi_dest_same_suffix": { "message": "（同じ場所）" },
   "shogi_label": { "message": "将棋" },
   "shogi_move_piece_dest": {
-    "message": "$piece$を $dest$に 動かす",
+    "message": "$piece$を $dest$に",
     "placeholders": {
       "piece": { "content": "$1" },
       "dest": { "content": "$2" }
@@ -2798,7 +2798,7 @@
     }
   },
   "shogi_move_side_piece_dest": {
-    "message": "$side$が $piece$を $dest$に 動かす",
+    "message": "$side$が $piece$を $dest$に",
     "placeholders": {
       "side": { "content": "$1" },
       "piece": { "content": "$2" },
@@ -2814,9 +2814,9 @@
       "movement": { "content": "$4" }
     }
   },
-  "shogi_movement_down": { "message": "引く" },
+  "shogi_movement_down": { "message": "下げる" },
   "shogi_movement_drop": { "message": "打つ" },
-  "shogi_movement_horiz": { "message": "横に動かす" },
+  "shogi_movement_horiz": { "message": "左右に動かす" },
   "shogi_movement_left": { "message": "左から動かす" },
   "shogi_movement_right": { "message": "右から動かす" },
   "shogi_movement_up": { "message": "上げる" },

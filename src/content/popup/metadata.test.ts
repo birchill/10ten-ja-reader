@@ -34,7 +34,7 @@ describe('renderShogiInfo', () => {
       'silver general to 83'
     );
     expect(getShogiMove({ dest: [8, 3], piece: 's' }, 'ja')).toBe(
-      '銀将を ８三に 動かす'
+      '銀将を ８三に'
     );
     expect(getShogiMove({ dest: [8, 3], piece: 's' }, 'zh_CN')).toBe(
       '銀将を ８三に'
@@ -45,9 +45,7 @@ describe('renderShogiInfo', () => {
     expect(getShogiMove({ piece: 's' })).toBe(
       "silver general to previous move's position"
     );
-    expect(getShogiMove({ piece: 's' }, 'ja')).toBe(
-      '銀将を 直前と同じマスに 動かす'
-    );
+    expect(getShogiMove({ piece: 's' }, 'ja')).toBe('銀将を 同じ場所に');
     expect(getShogiMove({ piece: 's' }, 'zh_CN')).toBe('銀将を 同じ場所に');
   });
 
@@ -56,7 +54,7 @@ describe('renderShogiInfo', () => {
       'silver general to 83 (same as previous move)'
     );
     expect(getShogiMove({ dest: [8, 3, 1], piece: 's' }, 'ja')).toBe(
-      '銀将を ８三（直前と同じマス）に 動かす'
+      '銀将を ８三（同じ場所）に'
     );
     expect(getShogiMove({ dest: [8, 3, 1], piece: 's' }, 'zh_CN')).toBe(
       '銀将を ８三（同じ場所）に'
@@ -69,7 +67,7 @@ describe('renderShogiInfo', () => {
     );
     expect(
       getShogiMove({ side: 'black', dest: [2, 5], piece: 'pro_b' }, 'ja')
-    ).toBe('先手が 竜馬を ２五に 動かす');
+    ).toBe('先手が 竜馬を ２五に');
     expect(
       getShogiMove({ side: 'black', dest: [2, 5], piece: 'pro_b' }, 'zh_CN')
     ).toBe('先手が 竜馬を ２五に');
@@ -124,7 +122,7 @@ describe('renderShogiInfo', () => {
         { side: 'black', dest: [4, 4], piece: 's', promotion: false },
         'ja'
       )
-    ).toBe('先手が 銀将を ４四に 動かす（成らない）');
+    ).toBe('先手が 銀将を ４四に（成らない）');
     expect(
       getShogiMove(
         { side: 'black', dest: [4, 4], piece: 's', promotion: false },
