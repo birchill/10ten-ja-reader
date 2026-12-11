@@ -204,6 +204,24 @@ describe('scanText', () => {
       });
     });
 
+    it('ignores the line breaks in a pdf.js text layer', () => {
+      // Based on the pdf.js vertical text markup in get-text.browser.test.ts.
+      // pdf.js builds this markup without whitespace between the elements.
+      const chars = ['一', '生', '懸', '命', '、'];
+      container.innerHTML = `<div class="textLayer" style="width: 10px; height: 120px">${chars
+        .map(
+          (char, i) =>
+            `<span style="position: absolute; left: 1.764px; top: ${26.745 + i * 18.71}px; font-size: 16.5338px; font-family: monospace;" role="presentation" dir="ltr">${char}</span><br role="presentation">`
+        )
+        .join('')}</div>`;
+
+      expect(scanFrom('一')?.sourceContext?.sentence).toEqual({
+        text: '一生懸命、',
+        offset: 0,
+        truncated: 'none',
+      });
+    });
+
     it('reads ruby base text and measures the offset within it', () => {
       container.innerHTML =
         '<p>前の文。今日は<ruby>漢字<rp>(</rp><rt>かんじ</rt><rp>)</rp></ruby>を勉強する。次の文。</p>';

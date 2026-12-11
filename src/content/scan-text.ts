@@ -580,10 +580,7 @@ class BreakTracker {
       const element = node as Element;
       // Treat a visible block element as a break, like <br>. Otherwise an empty
       // block or an <hr> between two text nodes wouldn't split them.
-      if (
-        (element.tagName === 'BR' && element.checkVisibility()) ||
-        isBlockBoundary(element)
-      ) {
+      if (isLineBreak(element) || isBlockBoundary(element)) {
         this.#pendingBreak = true;
       }
       return false;
@@ -601,6 +598,17 @@ class BreakTracker {
     this.#pendingBreak = false;
     return crossed;
   }
+}
+
+function isLineBreak(element: Element): boolean {
+  // pdf.js puts a <br role="presentation"> after each line of its text layer.
+  // In vertical text, that can be after every character. These follow the
+  // page layout, not the text, so they don't end a sentence.
+  return (
+    element.tagName === 'BR' &&
+    element.getAttribute('role') !== 'presentation' &&
+    element.checkVisibility()
+  );
 }
 
 function getNearestBlock(node: Node): Element | null {
