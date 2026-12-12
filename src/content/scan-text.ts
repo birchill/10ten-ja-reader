@@ -9,6 +9,8 @@ import { normalizeContext } from '../utils/normalize';
 
 import {
   type RawSourceContext,
+  type RawSourcePart,
+  SOURCE_BREAK,
   type SourceContext,
   type SourceRuby,
   buildSourceContext,
@@ -120,9 +122,13 @@ export function scanText({
     sourceOffset: 0,
   };
 
+  // The prelude and source builders share one tracker. The text node before
+  // the start node goes to the prelude, so a break can fall between the two.
+  const breakTracker = new BreakTracker();
   const preludeBuilder = new SourceContextBuilder(
     sourceContext.prelude,
-    rtLevel
+    rtLevel,
+    breakTracker
   );
 
   do {
@@ -178,6 +184,11 @@ export function scanText({
     return null;
   }
 
+  // Add any break before the start node to the prelude. If the source builder
+  // added it, the source would start with the break. Then `sourceOffset` would
+  // be off by one.
+  preludeBuilder.addBreakIfNeeded(node);
+
   // If we are in the same ruby as our prelude context, then inherit that
   // context.
   let sourceBuilder: SourceContextBuilder;
@@ -194,13 +205,21 @@ export function scanText({
   } else if (rubyElement) {
     preludeBuilder.flush();
     sourceContext.sourceOffset = offset;
-    sourceBuilder = new SourceContextBuilder(sourceContext.source, rtLevel);
+    sourceBuilder = new SourceContextBuilder(
+      sourceContext.source,
+      rtLevel,
+      breakTracker
+    );
   } else {
     preludeBuilder.flush();
     if (offset > 0) {
-      preludeBuilder.add(new Text(node.data.substring(0, offset)));
+      preludeBuilder.add(node, 0, offset);
     }
-    sourceBuilder = new SourceContextBuilder(sourceContext.source, rtLevel);
+    sourceBuilder = new SourceContextBuilder(
+      sourceContext.source,
+      rtLevel,
+      breakTracker
+    );
   }
 
   const result: ScanTextResult = {
@@ -399,7 +418,7 @@ function addNoSplitRanges({
 //
 // ----------------------------------------------------------------------------
 
-function isEffectiveInline(element: Element | null): element is Element {
+function isEffectiveInline(element: Element | null): boolean {
   return (
     !!element &&
     // We always treat <rb> and <ruby> tags as inline regardless of the styling
@@ -436,10 +455,14 @@ function isEffectiveInline(element: Element | null): element is Element {
 }
 
 function isBlockBoundary(element: Element): boolean {
+  // BreakTracker calls this on the ancestors of every text node, so check
+  // isEffectiveInline() first. It returns early for <ruby>, <rb> and <span>
+  // without reading styles. Most ancestors are inline, so this also skips most
+  // checkVisibility() calls.
   return (
     !['RP', 'RT'].includes(element.tagName) &&
-    element.checkVisibility() &&
-    !isEffectiveInline(element)
+    !isEffectiveInline(element) &&
+    element.checkVisibility()
   );
 }
 
@@ -535,9 +558,62 @@ function getOutermostRuby(node: Node): HTMLElement | null {
 //
 // ----------------------------------------------------------------------------
 
+/**
+ * Detects breaks in the source context, so that a sentence doesn't run across
+ * a block boundary.
+ *
+ * A break separates two visible text nodes that sit in different blocks or
+ * have a visible block element between them. Like the lookup, we don't stop at
+ * a <br>. pdf.js puts one after each line of its text layer, and in vertical
+ * text that can be after every character.
+ */
+class BreakTracker {
+  #lastBlock: Element | null = null;
+  #seenText = false;
+  // A block element has come up since the last text node.
+  #pendingBreak = false;
+
+  /**
+   * Returns true if a break separates `node` from the previous visible text
+   * node. Pass nodes in document order.
+   */
+  crossesBreak(node: Node): boolean {
+    if (node.nodeType === Node.ELEMENT_NODE) {
+      const element = node as Element;
+      // Treat a visible block element as a break. Otherwise an empty block or
+      // an <hr> between two text nodes wouldn't split them.
+      if (isBlockBoundary(element)) {
+        this.#pendingBreak = true;
+      }
+      return false;
+    }
+
+    if (!isVisibleTextNode(node)) {
+      return false;
+    }
+
+    const block = getNearestBlock(node);
+    const crossed =
+      this.#seenText && (this.#pendingBreak || block !== this.#lastBlock);
+    this.#lastBlock = block;
+    this.#seenText = true;
+    this.#pendingBreak = false;
+    return crossed;
+  }
+}
+
+function getNearestBlock(node: Node): Element | null {
+  let element = node.parentElement;
+  while (element && !isBlockBoundary(element)) {
+    element = element.parentElement;
+  }
+  return element;
+}
+
 class SourceContextBuilder {
-  #target: Array<string | SourceRuby> = [];
+  #target: Array<RawSourcePart> = [];
   #preferredRtLevel: number;
+  #breakTracker: BreakTracker;
 
   // Track our ruby state
   #rubyContext: {
@@ -547,16 +623,25 @@ class SourceContextBuilder {
     rtLevel: number;
   } | null = null;
 
-  constructor(target: Array<string | SourceRuby>, rtLevel: number) {
+  constructor(
+    target: Array<RawSourcePart>,
+    rtLevel: number,
+    breakTracker: BreakTracker
+  ) {
     this.#target = target;
     this.#preferredRtLevel = rtLevel;
+    this.#breakTracker = breakTracker;
   }
 
   static InheritExistingRubyContext(
-    target: Array<string | SourceRuby>,
+    target: Array<RawSourcePart>,
     other: SourceContextBuilder
   ) {
-    const result = new SourceContextBuilder(target, other.#preferredRtLevel);
+    const result = new SourceContextBuilder(
+      target,
+      other.#preferredRtLevel,
+      other.#breakTracker
+    );
     result.#rubyContext = other.#rubyContext;
     other.#rubyContext = null;
     return result;
@@ -569,7 +654,9 @@ class SourceContextBuilder {
     }
   }
 
-  add(node: Node, offset: number = 0) {
+  add(node: Node, offset: number = 0, end?: number) {
+    this.addBreakIfNeeded(node);
+
     if (node.nodeType === Node.ELEMENT_NODE) {
       if (
         this.#rubyContext &&
@@ -596,9 +683,19 @@ class SourceContextBuilder {
     // Case 1: Not inside a ruby
     if (!rubyElement) {
       this.flush();
-      this.#target.push(
-        normalizeSourceContextText(node.data.substring(offset))
-      );
+      const text = node.data.substring(offset, end);
+      const lines = text.split(/\r\n|[\r\n]/);
+      if (lines.length > 1 && keepsNewlines(node)) {
+        // Treat each newline as a break.
+        lines.forEach((line, i) => {
+          if (i > 0) {
+            this.#target.push(SOURCE_BREAK);
+          }
+          this.#target.push(normalizeSourceContextText(line));
+        });
+      } else {
+        this.#target.push(normalizeSourceContextText(text));
+      }
       return;
     }
 
@@ -660,6 +757,19 @@ class SourceContextBuilder {
     }
   }
 
+  addBreakIfNeeded(node: Node) {
+    // Don't add a break inside a ruby. Breaks there are rare. Adding one would
+    // split the ruby into separate parts.
+    if (this.#rubyContext?.rubyElement.contains(node)) {
+      return;
+    }
+
+    if (this.#breakTracker.crossesBreak(node)) {
+      this.flush();
+      this.#target.push(SOURCE_BREAK);
+    }
+  }
+
   inSameRubyElement(other: HTMLElement | null) {
     return this.#rubyContext && this.#rubyContext.rubyElement === other;
   }
@@ -674,6 +784,23 @@ class SourceContextBuilder {
       : this.#rubyContext.ruby.base;
     return parts.reduce((sum, part) => sum + part.length, 0);
   }
+}
+
+// Returns true if the newlines in `node` show as line breaks, as in a
+// <textarea> value or preformatted text.
+function keepsNewlines(node: Text): boolean {
+  // We scan a detached copy of a <textarea> value.
+  if (!node.isConnected) {
+    return true;
+  }
+
+  const parent = getParentOrShadowHost(node);
+  return (
+    !!parent &&
+    ['pre', 'pre-wrap', 'pre-line', 'break-spaces'].includes(
+      getComputedStyle(parent).whiteSpace
+    )
+  );
 }
 
 function normalizeSourceContextText(text: string) {

@@ -1,5 +1,6 @@
 import { isTextInputNode, isVerticalText } from '../utils/dom-utils';
 import type { Rect } from '../utils/geometry';
+import { isHighSurrogate } from '../utils/utf16';
 
 import { getContentType } from './content-type';
 import { getGdocsRangeBboxes, isGdocsSpan } from './gdocs-canvas';
@@ -104,8 +105,7 @@ function getInitialClientBboxofTextSelection(
     const lastChar = textRange[0].node.textContent?.charCodeAt(
       textRange[0].start + size - 1
     );
-    // Look for a high surrogate
-    if (lastChar && (lastChar & 0xfc00) === 0xd800) {
+    if (lastChar !== undefined && isHighSurrogate(lastChar)) {
       adjustedSize += 1;
     }
 

@@ -1,3 +1,5 @@
+import { type SourceSentence, extractSentence } from '../source-sentence';
+
 import {
   createCharSetChecker,
   forwardStringIterator,
@@ -18,10 +20,25 @@ export type SourceContext = {
    * A short excerpt around the looked-up text that keeps any ruby, for
    * flashcards.
    *
-   * It keeps about 40 characters on each side of the looked-up text and stops
-   * at the first sentence-ending mark, such as 。, even inside a quote.
+   * It keeps about 40 characters on each side of the looked-up text. It stops
+   * at the first sentence-ending mark, such as 。, even inside a quote. Like
+   * `sentence`, it also stops at block boundaries and at newlines in
+   * preformatted text.
    */
   excerpt: SourceExcerpt;
+
+  /**
+   * The whole sentence around the looked-up text, as plain text.
+   *
+   * Unlike `excerpt`, it follows the sentence to its real end, so e.g.
+   * 「行こう。」と言った stays whole. It holds at most
+   * MAX_SOURCE_SENTENCE_LENGTH code units.
+   *
+   * Each ruby becomes its base text, or its transcription when
+   * `inTranscription` is true. That way `sentence.text` contains the
+   * looked-up text exactly as it was scanned.
+   */
+  sentence: SourceSentence;
 };
 
 export type SourceExcerpt = {
@@ -44,17 +61,26 @@ export type SourceExcerpt = {
 };
 
 /**
- * The source context as collected from the DOM, before we trim the excerpt.
+ * The source context as collected from the DOM, before we extract the sentence
+ * and trim the excerpt.
  *
  * The fields mean the same as in SourceContext and SourceExcerpt, but
- * `prelude` and `source` are untrimmed.
+ * `prelude` and `source` are untrimmed and may contain SOURCE_BREAK parts.
  */
 export type RawSourceContext = {
-  prelude: Array<string | SourceRuby>;
-  source: Array<string | SourceRuby>;
+  prelude: Array<RawSourcePart>;
+  source: Array<RawSourcePart>;
   sourceOffset: number;
   inTranscription?: boolean;
 };
+
+export type RawSourcePart = string | SourceRuby | typeof SOURCE_BREAK;
+
+/**
+ * Marks a block boundary or a newline in preformatted text in a
+ * RawSourceContext.
+ */
+export const SOURCE_BREAK = Symbol('source break');
 
 export type SourceRuby = {
   /**
@@ -73,9 +99,19 @@ export function buildSourceContext(
   rawContext: RawSourceContext,
   textLen: number
 ): SourceContext {
+  // Extract the sentence before the steps below trim the context. Those steps
+  // drop the break markers, which the sentence needs to find its ends. They
+  // also cut the text to a short excerpt.
+  const sentence = extractContextSentence(rawContext);
+
+  // Stop the excerpt at the nearest break on each side, as for the sentence.
+  const { inTranscription, sourceOffset } = rawContext;
+  let prelude = trimPreludeByBreaks(rawContext.prelude);
+  let source = trimSourceByBreaks(rawContext.source);
+
   // Merge adjacent strings
-  let prelude = mergeAdjacentStrings(rawContext.prelude);
-  let source = mergeAdjacentStrings(rawContext.source);
+  prelude = mergeAdjacentStrings(prelude);
+  source = mergeAdjacentStrings(source);
 
   // Trim by hard stops
   prelude = trimPreludeByHardStops(prelude);
@@ -92,8 +128,38 @@ export function buildSourceContext(
   prelude = trimPreludeByMaxLength(prelude);
   source = trimSourceByMaxLength(source, textLen);
 
-  const { inTranscription, sourceOffset } = rawContext;
-  return { inTranscription, excerpt: { prelude, source, sourceOffset } };
+  return {
+    inTranscription,
+    excerpt: { prelude, source, sourceOffset },
+    sentence,
+  };
+}
+
+function isNotBreak(part: RawSourcePart): part is string | SourceRuby {
+  return part !== SOURCE_BREAK;
+}
+
+// ----------------------------------------------------------------------------
+//
+// Breaks
+//
+// ----------------------------------------------------------------------------
+
+function trimPreludeByBreaks(
+  prelude: Array<RawSourcePart>
+): Array<string | SourceRuby> {
+  return prelude
+    .slice(prelude.lastIndexOf(SOURCE_BREAK) + 1)
+    .filter(isNotBreak);
+}
+
+function trimSourceByBreaks(
+  source: Array<RawSourcePart>
+): Array<string | SourceRuby> {
+  const breakIndex = source.indexOf(SOURCE_BREAK);
+  return (breakIndex === -1 ? source : source.slice(0, breakIndex)).filter(
+    isNotBreak
+  );
 }
 
 // ----------------------------------------------------------------------------
@@ -216,4 +282,39 @@ function trimSourceByMaxLength(
     direction: 'forward',
     addEllipsis: true,
   });
+}
+
+// ----------------------------------------------------------------------------
+//
+// Sentence
+//
+// ----------------------------------------------------------------------------
+
+function extractContextSentence(rawContext: RawSourceContext): SourceSentence {
+  const { inTranscription = false } = rawContext;
+  const prelude = flattenParts(rawContext.prelude, inTranscription);
+  const text = prelude + flattenParts(rawContext.source, inTranscription);
+
+  return extractSentence(text, prelude.length + rawContext.sourceOffset);
+}
+
+function flattenParts(
+  parts: Array<RawSourcePart>,
+  inTranscription: boolean
+): string {
+  return parts.map((part) => flattenPart(part, inTranscription)).join('');
+}
+
+function flattenPart(part: RawSourcePart, inTranscription: boolean): string {
+  // extractSentence reads '\n' as a break. The collected text never contains
+  // newlines since we collapse them, so this '\n' can't be confused with one.
+  if (part === SOURCE_BREAK) {
+    return '\n';
+  }
+
+  if (typeof part === 'string') {
+    return part;
+  }
+
+  return (inTranscription ? part.transcription : part.base).join('');
 }
