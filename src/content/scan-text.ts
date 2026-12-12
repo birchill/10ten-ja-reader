@@ -8,9 +8,10 @@ import { getParentOrShadowHost } from '../utils/dom-utils';
 import { normalizeContext } from '../utils/normalize';
 
 import {
+  type RawSourceContext,
   type SourceContext,
   type SourceRuby,
-  trimSourceContext,
+  buildSourceContext,
 } from './flashcards/source-context';
 import type { CursorPosition } from './get-cursor-position';
 import {
@@ -113,7 +114,7 @@ export function scanText({
     NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT
   );
 
-  const sourceContext: SourceContext = {
+  const sourceContext: RawSourceContext = {
     prelude: [],
     source: [],
     sourceOffset: 0,
@@ -202,7 +203,11 @@ export function scanText({
     sourceBuilder = new SourceContextBuilder(sourceContext.source, rtLevel);
   }
 
-  const result: ScanTextResult = { text: '', textRange: [], sourceContext };
+  const result: ScanTextResult = {
+    text: '',
+    textRange: [],
+    sourceContext: null,
+  };
   let noSplitMask = 0;
   const noSplitState = {
     hasOpenRtSegment: false,
@@ -319,7 +324,7 @@ export function scanText({
   }
   sourceBuilder.flush();
 
-  trimSourceContext(sourceContext, result.text.length);
+  result.sourceContext = buildSourceContext(sourceContext, result.text.length);
   result.meta = extractGetTextMetadata({ text: result.text, matchCurrency });
   assertNoSplitMaskLength(result.text.length);
   if (noSplitMask) {
