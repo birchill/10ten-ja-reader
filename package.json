@@ -126,7 +126,7 @@
     "webpack-preprocessor": "0.1.12",
     "webpack-utf8-bom": "1.4.0",
     "xmlbuilder2": "4.1.0",
-    "yargs": "18.2.0"
+    "yargs": "18.2.1"
   },
   "engines": {
     "pnpm": ">=11"
