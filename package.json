@@ -81,7 +81,7 @@
     "@rspack/cli": "2.3.5",
     "@rspack/core": "2.3.5",
     "@tailwindcss/postcss": "4.3.5",
-    "@trivago/prettier-plugin-sort-imports": "6.0.3",
+    "@trivago/prettier-plugin-sort-imports": "6.1.0",
     "@types/archiver": "8.0.0",
     "@types/mocha": "10.0.10",
     "@types/webextension-polyfill": "0.12.6",
