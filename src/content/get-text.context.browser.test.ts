@@ -793,6 +793,61 @@ describe('getTextAtPoint (source context)', () => {
       });
     });
 
+    it('points at the base span of the looked-up <rt>', () => {
+      testDiv.innerHTML =
+        '<p>これは<ruby>振<rt>ふ</rt>り<rt></rt>仮<rt>が</rt>名<rt>な</rt></ruby>です。</p>';
+      const textNode = testDiv.querySelectorAll('rt')[2].firstChild as Text;
+
+      const result = getTextAtPoint({ point: getPoint(textNode, 0) });
+
+      expect(result?.text).toBe('がなです');
+      expect(result?.sourceContext?.sentence).toEqual({
+        text: 'これは振り仮名です。',
+        offset: 5,
+        truncated: 'none',
+      });
+    });
+
+    it('points at the start of the ruby base when the <rt> pairing is off', () => {
+      // Each <rt> comes before its base span here, so we can't pair が with 仮.
+      testDiv.innerHTML =
+        '<p>これは<ruby><rt>ふ</rt>振<rt>が</rt>仮</ruby>です。</p>';
+      const textNode = testDiv.querySelectorAll('rt')[1].firstChild as Text;
+
+      const result = getTextAtPoint({ point: getPoint(textNode, 0) });
+
+      expect(result?.sourceContext?.sentence).toEqual({
+        text: 'これは振仮です。',
+        offset: 3,
+        truncated: 'none',
+      });
+    });
+
+    it('points at the start of the ruby base for an <rt> without a base span', () => {
+      testDiv.innerHTML =
+        '<p>これは<ruby>駆<rt>か</rt><rt>け</rt>込<rt>こ</rt>み</ruby>です。</p>';
+      const rtNodes = testDiv.querySelectorAll('rt');
+
+      const withoutBase = getTextAtPoint({
+        point: getPoint(rtNodes[1].firstChild!, 0),
+      });
+      expect(withoutBase?.sourceContext?.sentence).toEqual({
+        text: 'これは駆込みです。',
+        offset: 3,
+        truncated: 'none',
+      });
+
+      // A later <rt> with its own base span still pairs with it.
+      const afterEmptyBase = getTextAtPoint({
+        point: getPoint(rtNodes[2].firstChild!, 0),
+      });
+      expect(afterEmptyBase?.sourceContext?.sentence).toEqual({
+        text: 'これは駆込みです。',
+        offset: 4,
+        truncated: 'none',
+      });
+    });
+
     it('keeps base text without an <rt> when looking up a transcription', () => {
       testDiv.innerHTML =
         '<p>注意：<ruby>駆<rt>か</rt>け<rt></rt>込<rt>こ</rt>み</ruby><ruby>乗車<rt>じょうしゃ</rt></ruby>はキケンです。</p>';
