@@ -16,6 +16,10 @@ export type SourceSentence = {
    *
    * The looked-up text can run past the end of `text`. The lookup reads
    * across an ending such as ！, but the sentence stops there.
+   *
+   * A sentence holds only ruby base text. So when the lookup starts in an
+   * <rt>, `text` doesn't contain the looked-up text. Then `offset` points at
+   * the start of that ruby's base text.
    */
   offset: number;
 

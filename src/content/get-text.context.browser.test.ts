@@ -763,16 +763,46 @@ describe('getTextAtPoint (source context)', () => {
       });
     });
 
-    it('reads ruby transcriptions when looking up a transcription', () => {
+    it('reads ruby base text when looking up a transcription', () => {
       testDiv.innerHTML =
         '<p>今日は<ruby>漢字<rp>(</rp><rt>かんじ</rt><rp>)</rp></ruby>を勉強する。</p>';
       const textNode = testDiv.querySelector('rt')!.firstChild as Text;
 
       const result = getTextAtPoint({ point: getPoint(textNode, 2) });
 
+      expect(result?.text).toBe('じを勉強する');
       expect(result?.sourceContext?.sentence).toEqual({
-        text: '今日はかんじを勉強する。',
-        offset: 5,
+        text: '今日は漢字を勉強する。',
+        offset: 3,
+        truncated: 'none',
+      });
+    });
+
+    it('reads ruby base text when an <rt> comes before its base', () => {
+      testDiv.innerHTML = '<p>これは<ruby><rt>かんじ</rt>漢字</ruby>です。</p>';
+      const textNode = testDiv.querySelector('rt')!.firstChild as Text;
+
+      const result = getTextAtPoint({ point: getPoint(textNode, 1) });
+
+      expect(result?.text).toBe('んじです');
+      expect(result?.sourceContext?.sentence).toEqual({
+        text: 'これは漢字です。',
+        offset: 3,
+        truncated: 'none',
+      });
+    });
+
+    it('keeps base text without an <rt> when looking up a transcription', () => {
+      testDiv.innerHTML =
+        '<p>注意：<ruby>駆<rt>か</rt>け<rt></rt>込<rt>こ</rt>み</ruby><ruby>乗車<rt>じょうしゃ</rt></ruby>はキケンです。</p>';
+      const textNode = testDiv.querySelectorAll('rt')[3].firstChild as Text;
+
+      const result = getTextAtPoint({ point: getPoint(textNode, 0) });
+
+      expect(result?.text).toBe('じょうしゃはキケンです');
+      expect(result?.sourceContext?.sentence).toEqual({
+        text: '注意：駆け込み乗車はキケンです。',
+        offset: 7,
         truncated: 'none',
       });
     });
