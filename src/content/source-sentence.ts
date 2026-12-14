@@ -12,14 +12,6 @@ export type SourceSentence = {
   text: string;
 
   /**
-   * Where the looked-up text starts within `text`, in UTF-16 code units.
-   *
-   * The looked-up text can run past the end of `text`. The lookup reads
-   * across an ending such as ！, but the sentence stops there.
-   */
-  offset: number;
-
-  /**
    * Which side of the looked-up text, if any, lost part of the sentence when we
    * cut it to MAX_SOURCE_SENTENCE_LENGTH.
    */
@@ -99,11 +91,7 @@ export function extractSentence(
   // A cut can land next to whitespace, so trim again.
   [start, end] = trimWhitespace(text, start, end, lookupStart);
 
-  return {
-    text: text.slice(start, end),
-    offset: lookupStart - start,
-    truncated,
-  };
+  return { text: text.slice(start, end), truncated };
 }
 
 /**

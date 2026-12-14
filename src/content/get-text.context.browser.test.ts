@@ -562,7 +562,6 @@ describe('getTextAtPoint (source context)', () => {
       });
       expect(result?.sourceContext?.sentence).toEqual({
         text: '彼は「行こう。」と言った、今日は晴れです！',
-        offset: 16,
         truncated: 'none',
       });
     });
@@ -575,7 +574,6 @@ describe('getTextAtPoint (source context)', () => {
 
       expect(result?.sourceContext?.sentence).toEqual({
         text: '本文の文',
-        offset: 0,
         truncated: 'none',
       });
       // The flashcard excerpt stops at the same blocks.
@@ -592,7 +590,6 @@ describe('getTextAtPoint (source context)', () => {
       expect(result?.text).toBe('今日はいい天気です');
       expect(result?.sourceContext?.sentence).toEqual({
         text: '今日はいい天気です。',
-        offset: 0,
         truncated: 'none',
       });
       expect(result?.sourceContext?.excerpt.prelude).toEqual([]);
@@ -609,7 +606,6 @@ describe('getTextAtPoint (source context)', () => {
 
       expect(result?.sourceContext?.sentence).toEqual({
         text: '本文です',
-        offset: 0,
         truncated: 'none',
       });
     });
@@ -662,7 +658,6 @@ describe('getTextAtPoint (source context)', () => {
       const midSecondLine = getTextAtPoint({ point: getPoint(textNode, 9) });
       expect(midSecondLine?.sourceContext?.sentence).toEqual({
         text: '明日は雨です',
-        offset: 3,
         truncated: 'none',
       });
       // The flashcard excerpt stops at the same newline.
@@ -734,14 +729,13 @@ describe('getTextAtPoint (source context)', () => {
         expect(result?.text).toBe('一生懸命');
         expect(result?.sourceContext?.sentence).toEqual({
           text: '一生懸命、',
-          offset: 0,
           truncated: 'none',
         });
         expect(result?.sourceContext?.excerpt.source).toEqual(['一生懸命、']);
       }
     );
 
-    it('reads ruby base text and measures the offset within it', () => {
+    it('reads ruby base text', () => {
       testDiv.innerHTML =
         '<p>前の文。今日は<ruby>漢字<rp>(</rp><rt>かんじ</rt><rp>)</rp></ruby>を勉強する。次の文。</p>';
       const baseTextNode = testDiv.querySelector('ruby')!.firstChild as Text;
@@ -750,7 +744,6 @@ describe('getTextAtPoint (source context)', () => {
       const inBase = getTextAtPoint({ point: getPoint(baseTextNode, 1) });
       expect(inBase?.sourceContext?.sentence).toEqual({
         text: '今日は漢字を勉強する。',
-        offset: 4,
         truncated: 'none',
       });
 
@@ -759,7 +752,6 @@ describe('getTextAtPoint (source context)', () => {
       });
       expect(afterRuby?.sourceContext?.sentence).toEqual({
         text: '今日は漢字を勉強する。',
-        offset: 5,
         truncated: 'none',
       });
     });
@@ -773,7 +765,6 @@ describe('getTextAtPoint (source context)', () => {
 
       expect(result?.sourceContext?.sentence).toEqual({
         text: '今日はかんじを勉強する。',
-        offset: 5,
         truncated: 'none',
       });
     });
