@@ -10,6 +10,7 @@ describe('extractSentence', () => {
   ])('ends a sentence at %s', (_, text, expected) => {
     expect(extractSentence(text, text.indexOf('晴'))).toEqual({
       text: expected,
+      offset: 0,
       truncated: 'none',
     });
   });
@@ -19,6 +20,7 @@ describe('extractSentence', () => {
 
     expect(extractSentence(text, text.indexOf('本'))).toEqual({
       text: '（本当？）',
+      offset: 1,
       truncated: 'none',
     });
   });
@@ -28,6 +30,7 @@ describe('extractSentence', () => {
 
     expect(extractSentence(text, text.indexOf('）'))).toEqual({
       text: '（行こう。）',
+      offset: 5,
       truncated: 'none',
     });
   });
@@ -37,6 +40,7 @@ describe('extractSentence', () => {
 
     expect(extractSentence(text, text.indexOf('答'))).toEqual({
       text,
+      offset: text.indexOf('答'),
       truncated: 'none',
     });
   });
@@ -48,6 +52,7 @@ describe('extractSentence', () => {
 
       expect(extractSentence(text, text.indexOf(lookup))).toEqual({
         text,
+        offset: text.indexOf(lookup),
         truncated: 'none',
       });
     }
@@ -56,7 +61,11 @@ describe('extractSentence', () => {
   it('keeps a quote with several endings in the sentence before it', () => {
     const text = '彼は「すごい！最高！」と言った。';
 
-    expect(extractSentence(text, 0)).toEqual({ text, truncated: 'none' });
+    expect(extractSentence(text, 0)).toEqual({
+      text,
+      offset: 0,
+      truncated: 'none',
+    });
   });
 
   it('ignores endings inside 『』 nested in 「」', () => {
@@ -64,6 +73,7 @@ describe('extractSentence', () => {
 
     expect(extractSentence(text, text.indexOf('行'))).toEqual({
       text: '「彼は『行く！』と言った！」と聞いた。',
+      offset: 4,
       truncated: 'none',
     });
   });
@@ -73,6 +83,7 @@ describe('extractSentence', () => {
 
     expect(extractSentence(text, text.indexOf('言'))).toEqual({
       text: '「雨だ。」と言った。',
+      offset: 6,
       truncated: 'none',
     });
   });
@@ -82,10 +93,12 @@ describe('extractSentence', () => {
 
     expect(extractSentence(text, text.indexOf('寒'))).toEqual({
       text: '「雨だ。寒い',
+      offset: 4,
       truncated: 'none',
     });
     expect(extractSentence(text, text.indexOf('次'))).toEqual({
       text: '次の行。',
+      offset: 0,
       truncated: 'none',
     });
   });
@@ -95,6 +108,7 @@ describe('extractSentence', () => {
 
     expect(extractSentence(text, text.indexOf('載'))).toEqual({
       text: '円周率は3.14で、example.comにも載っている。',
+      offset: 23,
       truncated: 'none',
     });
   });
@@ -104,6 +118,7 @@ describe('extractSentence', () => {
     (text) => {
       expect(extractSentence(text, text.length - 3)).toEqual({
         text,
+        offset: text.length - 3,
         truncated: 'none',
       });
     }
@@ -114,6 +129,7 @@ describe('extractSentence', () => {
 
     expect(extractSentence(text, text.indexOf('見'))).toEqual({
       text,
+      offset: text.indexOf('見'),
       truncated: 'none',
     });
   });
@@ -123,6 +139,7 @@ describe('extractSentence', () => {
 
     expect(extractSentence(text, text.indexOf('文'))).toEqual({
       text: '二行目の文',
+      offset: 4,
       truncated: 'none',
     });
   });
@@ -140,6 +157,7 @@ describe('extractSentence', () => {
         'あ'.repeat(MAX_SOURCE_SENTENCE_LENGTH / 2) +
         '単語' +
         'い'.repeat(MAX_SOURCE_SENTENCE_LENGTH / 2 - 2),
+      offset: MAX_SOURCE_SENTENCE_LENGTH / 2,
       truncated: 'both',
     });
   });
@@ -159,6 +177,7 @@ describe('extractSentence', () => {
 
     expect(extractSentence(text, text.indexOf('単'))).toEqual({
       text: 'あ'.repeat(before) + '単語' + 'い'.repeat(after) + '。',
+      offset: before,
       truncated: 'start',
     });
   });
@@ -169,6 +188,7 @@ describe('extractSentence', () => {
 
     expect(extractSentence(text, text.indexOf('単'))).toEqual({
       text: sentence.slice(0, MAX_SOURCE_SENTENCE_LENGTH),
+      offset: 0,
       truncated: 'end',
     });
   });
@@ -185,12 +205,12 @@ describe('extractSentence', () => {
 
     const sentence = extractSentence(text, text.indexOf('単'));
 
-    const { text: sentenceText } = sentence;
+    const { text: sentenceText, offset } = sentence;
     expect(sentenceText.codePointAt(0)).toBe('𠮷'.codePointAt(0));
     expect(sentenceText.codePointAt(sentenceText.length - 2)).toBe(
       '𠮷'.codePointAt(0)
     );
-    expect(sentenceText).toContain('あ単');
+    expect(sentenceText.slice(offset, offset + 1)).toBe('単');
     expect(sentence.truncated).toBe('both');
   });
 
@@ -209,6 +229,7 @@ describe('extractSentence', () => {
 
     expect(extractSentence(text, text.indexOf('単'))).toEqual({
       text: 'い'.repeat(half - 1) + '単' + 'う'.repeat(half - 1),
+      offset: half - 1,
       truncated: 'both',
     });
   });
@@ -222,6 +243,7 @@ describe('extractSentence', () => {
 
     expect(extractSentence(text, text.indexOf('単'))).toEqual({
       text: 'あ'.repeat(before) + '単' + 'い'.repeat(after) + '。',
+      offset: before,
       truncated: 'none',
     });
   });
@@ -239,6 +261,7 @@ describe('extractSentence', () => {
 
     expect(extractSentence(text, text.indexOf('単'))).toEqual({
       text: 'あ'.repeat(before) + '単' + 'い'.repeat(after),
+      offset: before,
       truncated: 'none',
     });
   });

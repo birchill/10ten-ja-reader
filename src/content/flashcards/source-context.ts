@@ -35,7 +35,8 @@ export type SourceContext = {
    * MAX_SOURCE_SENTENCE_LENGTH code units.
    *
    * Each ruby becomes its base text, even when the lookup starts in an <rt>.
-   * Then `sentence.text` doesn't contain the looked-up text.
+   * Then `sentence.text` doesn't contain the looked-up text. See
+   * SourceSentence.offset for where the offset points in that case.
    */
   sentence: SourceSentence;
 };
@@ -71,6 +72,13 @@ export type RawSourceContext = {
   source: Array<RawSourcePart>;
   sourceOffset: number;
   inTranscription?: boolean;
+
+  /**
+   * Like `sourceOffset`, but always within the ruby base text, which is all
+   * the sentence reads. It differs from `sourceOffset` only when the lookup
+   * starts in an <rt>.
+   */
+  baseOffset: number;
 };
 
 export type RawSourcePart = string | SourceRuby | typeof SOURCE_BREAK;
@@ -292,15 +300,12 @@ function trimSourceByMaxLength(
 function extractContextSentence({
   prelude,
   source,
+  baseOffset,
 }: RawSourceContext): SourceSentence {
   const preludeText = flattenParts(prelude);
   const text = preludeText + flattenParts(source);
 
-  // Search from the start of the source. It starts with the text or ruby the
-  // lookup starts in, so it's in the same sentence. We don't add
-  // `sourceOffset`, since in an <rt> it counts into the transcription, not the
-  // base text the sentence reads.
-  return extractSentence(text, preludeText.length);
+  return extractSentence(text, preludeText.length + baseOffset);
 }
 
 function flattenParts(parts: Array<RawSourcePart>): string {

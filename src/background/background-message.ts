@@ -18,6 +18,7 @@ const SourceContextSchema = s.object({
   }),
   sentence: s.object({
     text: s.string(),
+    offset: s.number(),
     truncated: s.enums(['none', 'start', 'end', 'both']),
   }),
 });

@@ -120,6 +120,7 @@ export function scanText({
     prelude: [],
     source: [],
     sourceOffset: 0,
+    baseOffset: 0,
   };
 
   // The prelude and source builders share one tracker. The text node before
@@ -202,9 +203,17 @@ export function scanText({
     sourceContext.inTranscription = rtLevel > 0;
     sourceContext.sourceOffset =
       sourceBuilder.getRubyOffset(sourceContext.inTranscription) + offset;
+    // The sentence only reads base text. For a lookup in an <rt>, point at the
+    // start of the ruby base.
+    sourceContext.baseOffset = sourceContext.inTranscription
+      ? 0
+      : sourceContext.sourceOffset;
   } else if (rubyElement) {
     preludeBuilder.flush();
     sourceContext.sourceOffset = offset;
+    // As above. This is the first text of the ruby, so if it's in an <rt>, the
+    // <rt> comes before its base text.
+    sourceContext.baseOffset = rtLevel > 0 ? 0 : offset;
     sourceBuilder = new SourceContextBuilder(
       sourceContext.source,
       rtLevel,
