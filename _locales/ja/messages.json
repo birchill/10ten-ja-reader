@@ -4,7 +4,7 @@
     "description": "Tooltip for toolbar button when checking for updates."
   },
   "command_toggle_description": {
-    "message": "10ten readerオン・オフを切り替える",
+    "message": "10ten readerのオン・オフを切り替える",
     "description": "Explanation of toolbar button to turn 10ten reader on or off"
   },
   "command_toggle_disabled": {
@@ -28,7 +28,7 @@
     "description": "Tooltip for toolbar button when loading."
   },
   "command_toggle_update_error": {
-    "message": "辞書データの更新を失敗しました",
+    "message": "辞書データの更新に失敗しました",
     "description": "Tooltip for toolbar button when we failed to update."
   },
   "content_bp_link_title": {
@@ -309,7 +309,7 @@
     "description": "Label used to describe senses whose dialect is 'na' (Nagano dialect)"
   },
   "dial_label_ok": {
-    "message": "沖縄方言",
+    "message": "琉球方言",
     "description": "Label used to describe senses whose dialect is 'ok' (Ryuukyuu dialect)"
   },
   "dial_label_os": {
@@ -346,7 +346,7 @@
   },
   "error_command_has_no_key": { "message": "キーを設定してください" },
   "error_command_is_missing_modifier_key": {
-    "message": "機能キーまたメディアキーの利用以外の場合、修飾キーも設定してください"
+    "message": "ファンクションキーまたはメディアキー以外を使う場合は、修飾キーも設定してください"
   },
   "error_command_key_is_not_allowed": {
     "message": "「 $key$ 」というキーは利用できません",
@@ -779,7 +779,7 @@
     "description": "Short annotation given to kanji headwords that are ateji (kanji chosen to represent sounds)"
   },
   "head_info_label_gikun": {
-    "message": "義訓",
+    "message": "義訓・熟字訓",
     "description": "Short annotation given to kana headwords with gikun (meaning as reading) or jukujikun (special kanji reading)"
   },
   "head_info_label_ikana": {
@@ -795,11 +795,11 @@
     "description": "Short annotation given to kanji headwords that have rare use of okurigana"
   },
   "head_info_label_okana": {
-    "message": "古",
+    "message": "旧",
     "description": "Short annotation given to kana headwords that use out-dated kana"
   },
   "head_info_label_okanji": {
-    "message": "古",
+    "message": "旧",
     "description": "Short annotation given to kanji headwords that use out-dated kanji"
   },
   "head_info_label_rkana": {
@@ -943,7 +943,7 @@
     "description": "Label used to describe senses whose source language is 'it' (Italian)"
   },
   "lang_label_ka": {
-    "message": "グルジア語",
+    "message": "ジョージア語",
     "description": "Label used to describe senses whose source language is 'ka' (Georgian)"
   },
   "lang_label_km": {
@@ -1391,11 +1391,11 @@
     "description": "Descriptive text used for other browsers which do not permit configuring extension keys from the extension itself."
   },
   "options_browser_commands_no_toggle_key_chrome": {
-    "message": "このショートカットキーを変更する場合、 chrome://extensions/shortcuts をアクセスし、設定変更を行ってください。",
+    "message": "このショートカットキーを変更するには、 chrome://extensions/shortcuts にアクセスしてください。",
     "description": "Descriptive text used for Chrome which does not permit configuring extension keys from the extension itself."
   },
   "options_browser_commands_no_toggle_key_edge": {
-    "message": "このショートカットキーを変更する場合、 edge://extensions/shortcuts をアクセスし、設定変更を行ってください。",
+    "message": "このショートカットキーを変更するには、 edge://extensions/shortcuts にアクセスしてください。",
     "description": "Descriptive text used for Edge which does not permit configuring extension keys from the extension itself."
   },
   "options_bushu_data_name": {
@@ -1470,7 +1470,7 @@
   },
   "options_db_rebuild_button": { "message": "辞書データを再ダウンロード" },
   "options_db_update_error": {
-    "message": "更新失敗しました。「 $errormessage$ 」",
+    "message": "更新に失敗しました。「 $errormessage$ 」",
     "description": "Label when we failed to update the data for some reason",
     "placeholders": {
       "errormessage": { "content": "$1", "example": "Version file not found" }
@@ -1509,7 +1509,7 @@
     }
   },
   "options_edrdg_license": {
-    "message": "このデータはElectronic Dictionary Research and Development Group (EDRDG)の所有権であり、EDRDGのライセンスに準拠して使用しております。",
+    "message": "このデータはElectronic Dictionary Research and Development Group (EDRDG)が所有するものであり、EDRDGのライセンスに準拠して使用しています。",
     "description": "Description of license terms. The keywords 'Electronic Dictionary Research and Development Group' and options_edrdg_license_keyword must appear so they can be linkified. IT SHOULD BEGIN WITH APPROPRIATE SPACE IN LANGUAGES THAT SEPARATE SENTENCES WITH WHITESPACE."
   },
   "options_edrdg_license_keyword": {
@@ -1711,10 +1711,10 @@
     "message": "言語を変更する際、データファイルが再ダウンロードされます。"
   },
   "options_lang_warning_names_en_only": {
-    "message": "人名辞典のデータは英語のみとなっております。"
+    "message": "名称辞典のデータは英語のみとなっております。"
   },
   "options_lang_warning_other_lang_when_available": {
-    "message": "英語以外の単語の定義は利用可能な場合のみに表示されます。"
+    "message": "英語以外の言語の定義は、利用可能な場合にのみ表示されます。"
   },
   "options_lang_warning_please_note": { "message": "ご了承ください：" },
   "options_lang_warning_temporary_en_fallback": {
@@ -1746,11 +1746,11 @@
     "description": "Label for section for enabling mouse/touch interactivity in the popup"
   },
   "options_name_data_name": {
-    "message": "人名データ",
+    "message": "名称データ",
     "description": "The name for the name database data set"
   },
   "options_name_data_title": {
-    "message": "人名データ $version$",
+    "message": "名称データ $version$",
     "description": "The name data series title and version",
     "placeholders": { "version": { "content": "$1", "example": "v2.0.0" } }
   },
@@ -1763,7 +1763,7 @@
     "description": "Label when the database has not yet been downloaded"
   },
   "options_offline_explanation": {
-    "message": "この端末は只今オフラインになっているため、更新の確認ができませんでした。オフラインになりましたら、更新確認を行います。",
+    "message": "この端末は現在オフラインのため、更新を確認できませんでした。オンラインになったら更新を確認します。",
     "description": "Message shown when the system is offline so updates cannot be performed"
   },
   "options_popup_close_popup": { "message": "ポップアップを閉じる" },
@@ -2215,7 +2215,7 @@
   },
   "options_show_definitions": { "message": "定義を表示" },
   "options_show_popup_explanation": {
-    "message": "以下のキーが選択された場合、キーを押しながら対象するコンテンツにマウスを合わせるとポップアップが表示されます。"
+    "message": "以下のキーを選択すると、そのキーを押しながらテキストにマウスを合わせたときにのみポップアップが表示されます。"
   },
   "options_show_popup_images_subheading": { "message": "画像" },
   "options_show_popup_subheading": { "message": "ポップアップを表示" },
@@ -2367,11 +2367,11 @@
     "description": "Short part-of-speech label shown next to adjective (keiyoushi) - yoi/ii class entries"
   },
   "pos_label_adj_kari": {
-    "message": "形（カリ）",
+    "message": "形カリ",
     "description": "Short part-of-speech label shown next to 'kari' adjective (archaic) entries"
   },
   "pos_label_adj_ku": {
-    "message": "形（ク）",
+    "message": "形ク",
     "description": "Short part-of-speech label shown next to 'ku' adjective (archaic) entries"
   },
   "pos_label_adj_na": {
@@ -2379,7 +2379,7 @@
     "description": "Short part-of-speech label shown next to adjectival nouns or quasi-adjectives (keiyodoshi) entries"
   },
   "pos_label_adj_nari": {
-    "message": "形動（なり）",
+    "message": "形動ナリ",
     "description": "Short part-of-speech label shown next to archaic/formal form of na-adjective entries"
   },
   "pos_label_adj_no": {
@@ -2391,11 +2391,11 @@
     "description": "Short part-of-speech label shown next to pre-noun adjectival (rentaishi) entries"
   },
   "pos_label_adj_shiku": {
-    "message": "形（シク）",
+    "message": "形シク",
     "description": "Short part-of-speech label shown next to 'shiku' adjective (archaic) entries"
   },
   "pos_label_adj_t": {
-    "message": "形動（タル）",
+    "message": "形動タル",
     "description": "Short part-of-speech label shown next to 'taru' adjective entries"
   },
   "pos_label_adv": {
@@ -2431,11 +2431,11 @@
     "description": "Short part-of-speech label shown next to counter entries"
   },
   "pos_label_exp": {
-    "message": "語句",
+    "message": "連語",
     "description": "Short part-of-speech label shown next to expressions (phrases, clauses, etc.) entries"
   },
   "pos_label_int": {
-    "message": "感動詞",
+    "message": "感",
     "description": "Short part-of-speech label shown next to interjection (kandoushi) entries"
   },
   "pos_label_n": {
@@ -2499,7 +2499,7 @@
     "description": "Short part-of-speech label shown next to Ichidan verb - kureru special class entries"
   },
   "pos_label_v2a_s": {
-    "message": "動ア二",
+    "message": "動ア下二",
     "description": "Short part-of-speech label shown next to Nidan verb with 'u' ending (archaic) entries"
   },
   "pos_label_v2b_k": {
@@ -2659,7 +2659,7 @@
     "description": "Short part-of-speech label shown next to Godan verb with 'ru' ending entries"
   },
   "pos_label_v5r_i": {
-    "message": "動ラ五（ラ変）",
+    "message": "動ラ五（ある等）",
     "description": "Short part-of-speech label shown next to Godan verb with 'ru' ending (irregular verb) entries"
   },
   "pos_label_v5s": {
@@ -2699,7 +2699,7 @@
     "description": "Short part-of-speech label shown next to irregular ru verb, plain form ends with -ri entries"
   },
   "pos_label_vs": {
-    "message": "サ変名詞",
+    "message": "スル",
     "description": "Short part-of-speech label shown next to noun or participle which takes the aux. verb suru entries"
   },
   "pos_label_vs_c": {
@@ -2719,7 +2719,7 @@
     "description": "Short part-of-speech label shown next to transitive verb entries"
   },
   "pos_label_vz": {
-    "message": "動一（ずる）",
+    "message": "動サ変（ずる）",
     "description": "Short part-of-speech label shown next to Ichidan verb - zuru verb (alternative form of -jiru verbs) entries"
   },
   "ref_label_jlpt": {
@@ -2844,7 +2844,7 @@
     "description": "The label for the kanji dictionary tab"
   },
   "tabs_names_label": {
-    "message": "人名",
+    "message": "名称",
     "description": "The label for the names dictionary tab"
   },
   "tabs_words_label": {
