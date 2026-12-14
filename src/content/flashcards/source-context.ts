@@ -34,9 +34,8 @@ export type SourceContext = {
    * 「行こう。」と言った stays whole. It holds at most
    * MAX_SOURCE_SENTENCE_LENGTH code units.
    *
-   * Each ruby becomes its base text, or its transcription when
-   * `inTranscription` is true. That way `sentence.text` contains the
-   * looked-up text exactly as it was scanned.
+   * Each ruby becomes its base text, even when the lookup starts in an <rt>.
+   * Then `sentence.text` doesn't contain the looked-up text.
    */
   sentence: SourceSentence;
 };
@@ -290,22 +289,25 @@ function trimSourceByMaxLength(
 //
 // ----------------------------------------------------------------------------
 
-function extractContextSentence(rawContext: RawSourceContext): SourceSentence {
-  const { inTranscription = false } = rawContext;
-  const prelude = flattenParts(rawContext.prelude, inTranscription);
-  const text = prelude + flattenParts(rawContext.source, inTranscription);
+function extractContextSentence({
+  prelude,
+  source,
+}: RawSourceContext): SourceSentence {
+  const preludeText = flattenParts(prelude);
+  const text = preludeText + flattenParts(source);
 
-  return extractSentence(text, prelude.length + rawContext.sourceOffset);
+  // Search from the start of the source. It starts with the text or ruby the
+  // lookup starts in, so it's in the same sentence. We don't add
+  // `sourceOffset`, since in an <rt> it counts into the transcription, not the
+  // base text the sentence reads.
+  return extractSentence(text, preludeText.length);
 }
 
-function flattenParts(
-  parts: Array<RawSourcePart>,
-  inTranscription: boolean
-): string {
-  return parts.map((part) => flattenPart(part, inTranscription)).join('');
+function flattenParts(parts: Array<RawSourcePart>): string {
+  return parts.map(flattenPart).join('');
 }
 
-function flattenPart(part: RawSourcePart, inTranscription: boolean): string {
+function flattenPart(part: RawSourcePart): string {
   // extractSentence reads '\n' as a break. The collected text never contains
   // newlines since we collapse them, so this '\n' can't be confused with one.
   if (part === SOURCE_BREAK) {
@@ -316,5 +318,5 @@ function flattenPart(part: RawSourcePart, inTranscription: boolean): string {
     return part;
   }
 
-  return (inTranscription ? part.transcription : part.base).join('');
+  return part.base.join('');
 }
