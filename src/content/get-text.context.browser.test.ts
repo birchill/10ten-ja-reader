@@ -1,0 +1,565 @@
+import {
+  afterAll,
+  afterEach,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+} from 'vitest';
+
+import {
+  MAX_SOURCE_CONTEXT_POSTLUDE_LENGTH,
+  MAX_SOURCE_CONTEXT_PRELUDE_LENGTH,
+  type SourceRuby,
+} from './flashcards/source-context';
+import type {
+  clearPreviousResult as clearPreviousResultFn,
+  getTextAtPoint as getTextAtPointFn,
+} from './get-text';
+import { makeMonospace } from './get-text-test-utils';
+
+declare global {
+  var browser: any;
+  var chrome: any;
+}
+
+describe('getTextAtPoint (source context)', () => {
+  let testDiv: HTMLDivElement;
+  let notoSansJp: FontFace | undefined;
+
+  let previousChromeObject: any;
+  let previousBrowserObject: any;
+
+  let getTextAtPoint: typeof getTextAtPointFn;
+  let clearPreviousResult: typeof clearPreviousResultFn;
+
+  beforeAll(async () => {
+    // Make sure the webextension polyfill believes we are in an extension
+    // context.
+    previousChromeObject = globalThis.chrome;
+    globalThis.chrome = { runtime: { id: 'test' } };
+
+    // Polyfill any browser APIs we use.
+    //
+    // This is also needed so that the webextension polyfill doesn't attempt to
+    // polyfill the browser object.
+    previousBrowserObject = globalThis.browser;
+    globalThis.browser = {
+      // <-- Put polyfills for any browser APIs we use in here
+    };
+
+    ({ getTextAtPoint, clearPreviousResult } = await import('./get-text'));
+
+    // Make Noto Sans JP available so we have a consistent Japanese font even in
+    // CI.
+    notoSansJp = new FontFace('Noto Sans JP', 'url(/fonts/NotoSansJP.woff2)', {
+      weight: '100 900',
+      style: 'normal',
+      display: 'block',
+    });
+    await notoSansJp.load();
+    document.fonts.add(notoSansJp);
+  });
+
+  afterAll(() => {
+    if (notoSansJp) {
+      document.fonts.delete(notoSansJp);
+      notoSansJp = undefined;
+    }
+
+    globalThis.browser = previousBrowserObject;
+    globalThis.chrome = previousChromeObject;
+  });
+
+  beforeEach(() => {
+    testDiv = document.createElement('div');
+    testDiv.setAttribute('id', 'test-div');
+    testDiv.style.position = 'fixed';
+    testDiv.style.top = '0px';
+    document.body.append(testDiv);
+  });
+
+  afterEach(() => {
+    testDiv.remove();
+    clearPreviousResult();
+  });
+
+  it('handles simple text', () => {
+    testDiv.innerHTML = '<p>とっても素敵です。</p>';
+    const textNode = testDiv.querySelector('p')!.firstChild as Text;
+
+    const result = getTextAtPoint({ point: getPoint(textNode, 4) });
+
+    expect(result?.sourceContext).toEqual(
+      sourceContext(['とっても'], ['素敵です。'])
+    );
+  });
+
+  it('handles multiple elements', () => {
+    testDiv.innerHTML =
+      '<p>前の段</p><p>それは<i>とっても</i><b id=target>素敵</b>です。</p><p>次の段</p>';
+    const textNode = testDiv.querySelector('#target')!.firstChild as Text;
+
+    const result = getTextAtPoint({ point: getPoint(textNode, 0) });
+
+    expect(result?.sourceContext).toEqual(
+      sourceContext(['それはとっても'], ['素敵です。'])
+    );
+  });
+
+  it('trims the prelude by hard stops', () => {
+    testDiv.innerHTML = '<p>ほら！ほら！とっても素敵です。</p>';
+    const textNode = testDiv.querySelector('p')!.firstChild as Text;
+
+    const result = getTextAtPoint({ point: getPoint(textNode, 10) });
+
+    expect(result?.sourceContext).toEqual(
+      sourceContext(['とっても'], ['素敵です。'])
+    );
+  });
+
+  it('trims the source by hard stops', () => {
+    // When we look for text to look up, we'll stop at the comma (、 ).
+    // This test checks that we continue accumulating the context after that and
+    // trim it at the first full stop (。) instead.
+    testDiv.innerHTML =
+      '<p>とっても素敵で、<b>ワンダフル</b>です。本当に。</p>';
+    const textNode = testDiv.querySelector('p')!.firstChild as Text;
+
+    const result = getTextAtPoint({ point: getPoint(textNode, 4) });
+
+    expect(result?.sourceContext).toEqual(
+      sourceContext(['とっても'], ['素敵で、ワンダフルです。'])
+    );
+  });
+
+  it('trims whitespace', () => {
+    testDiv.innerHTML = '<p>ハロー。\n   とっても素敵です。</p>';
+    const textNode = testDiv.querySelector('p')!.firstChild as Text;
+
+    const result = getTextAtPoint({ point: getPoint(textNode, 12) });
+
+    expect(result?.sourceContext).toEqual(
+      sourceContext(['とっても'], ['素敵です。'])
+    );
+  });
+
+  it('collapses whitespace', () => {
+    testDiv.innerHTML = '<p> とっ\nても\n\t  素敵\nです   。 </p>';
+    const textNode = testDiv.querySelector('p')!.firstChild as Text;
+
+    const result = getTextAtPoint({ point: getPoint(textNode, 9) });
+
+    expect(result?.sourceContext).toEqual(
+      sourceContext(['とっても '], ['素敵です 。'])
+    );
+  });
+
+  it('normalizes the text', () => {
+    testDiv.innerHTML = `<p>ﾄｯﾃﾓ素敵${'です'.normalize('NFD')}。</p>`;
+    const textNode = testDiv.querySelector('p')!.firstChild as Text;
+
+    const result = getTextAtPoint({ point: getPoint(textNode, 4) });
+
+    expect(result?.sourceContext).toEqual(
+      sourceContext(['トッテモ'], ['素敵です。'])
+    );
+  });
+
+  it('trims whitespace before ruby nodes', () => {
+    testDiv.innerHTML =
+      '<p>ハロー。\n   <ruby id=target>素敵<rt>すてき</rt></ruby>です。</p>';
+    const textNode = testDiv.querySelector('#target')!.firstChild as Text;
+
+    const result = getTextAtPoint({ point: getPoint(textNode, 0) });
+
+    expect(result?.sourceContext).toEqual(
+      sourceContext(
+        [],
+        [{ base: ['素敵'], transcription: ['すてき'] }, 'です。']
+      )
+    );
+  });
+
+  it('trims the prelude by max length', () => {
+    const prefix = 'とっても';
+    const excessivePrelude = prefix.repeat(
+      Math.ceil(MAX_SOURCE_CONTEXT_PRELUDE_LENGTH / prefix.length) + 1
+    );
+    const startPoint = excessivePrelude.length;
+    testDiv.innerHTML = `<p>${excessivePrelude}素敵です。</p>`;
+    const textNode = testDiv.querySelector('p')!.firstChild as Text;
+
+    const result = getTextAtPoint({ point: getPoint(textNode, startPoint) });
+
+    const trimmedPrelude =
+      '…' + excessivePrelude.slice(-MAX_SOURCE_CONTEXT_PRELUDE_LENGTH + 1);
+    expect(result?.sourceContext).toEqual(
+      sourceContext([trimmedPrelude], ['素敵です。'])
+    );
+  });
+
+  it('trims the source by max length', () => {
+    // Major ちょんまげマーチ vibes going on here
+    const suffix = 'でござる';
+    const maxLookupLength = 16;
+    const maxSourceLength =
+      maxLookupLength + MAX_SOURCE_CONTEXT_POSTLUDE_LENGTH;
+    const maxSuffixLength = maxSourceLength - '素敵'.length;
+    const excessiveSuffix = suffix.repeat(
+      Math.ceil(maxSuffixLength / suffix.length) + 1
+    );
+    testDiv.innerHTML = `<p>とっても素敵${excessiveSuffix}。</p>`;
+    const textNode = testDiv.querySelector('p')!.firstChild as Text;
+
+    const result = getTextAtPoint({
+      point: getPoint(textNode, 4),
+      maxLength: maxLookupLength,
+    });
+
+    const trimmedSource =
+      '素敵' + excessiveSuffix.substring(0, maxSuffixLength - 1) + '…';
+    expect(result?.sourceContext).toEqual(
+      sourceContext(['とっても'], [trimmedSource])
+    );
+  });
+
+  it('converts ruby nodes in the prelude', () => {
+    testDiv.innerHTML = '<p><ruby>凄<rt>すご</rt></ruby>く素敵です。</p>';
+    const textNode = testDiv.querySelector('p')!.childNodes[1] as Text;
+
+    const result = getTextAtPoint({ point: getPoint(textNode, 1) });
+
+    expect(result?.sourceContext).toEqual(
+      sourceContext(
+        [{ base: ['凄'], transcription: ['すご'] }, 'く'],
+        ['素敵です。']
+      )
+    );
+  });
+
+  it('converts ruby nodes in the source', () => {
+    testDiv.innerHTML =
+      '<p>素敵な<ruby>選<rt>せん</rt></ruby><ruby>TAXI<rt>タクシー</rt></ruby>。</p>';
+    const textNode = testDiv.querySelector('p')!.firstChild as Text;
+
+    const result = getTextAtPoint({ point: getPoint(textNode, 0) });
+
+    expect(result?.sourceContext).toEqual(
+      sourceContext(
+        [],
+        [
+          '素敵な',
+          { base: ['選'], transcription: ['せん'] },
+          { base: ['TAXI'], transcription: ['タクシー'] },
+          '。',
+        ]
+      )
+    );
+  });
+
+  it('converts mono ruby nodes', () => {
+    testDiv.innerHTML =
+      '<p><ruby>今<span>日</span><rt><span>きょ</span>う</rt>中<rt>じゅう</rt></ruby>にご<ruby>提<rt>てい</rt>出<rt>しゅつ</rt></ruby>ください。</p>';
+    const textNode = testDiv.querySelector('p')!.childNodes[1] as Text;
+
+    const result = getTextAtPoint({ point: getPoint(textNode, 1) });
+
+    expect(result?.sourceContext).toEqual(
+      sourceContext(
+        [{ base: ['今日', '中'], transcription: ['きょう', 'じゅう'] }, 'に'],
+        [
+          'ご',
+          { base: ['提', '出'], transcription: ['てい', 'しゅつ'] },
+          'ください。',
+        ]
+      )
+    );
+  });
+
+  it('converts mono ruby nodes with empty transcriptions', () => {
+    testDiv.innerHTML =
+      '<p><ruby>駆<rt>か</rt>け<rt></rt>込<rt>こ</rt>み</ruby></p>';
+    const textNode = testDiv.querySelector('p')!.firstChild!.firstChild as Text;
+
+    const result = getTextAtPoint({ point: getPoint(textNode, 0) });
+
+    expect(result?.sourceContext).toEqual(
+      sourceContext(
+        [],
+        [{ base: ['駆', 'け', '込', 'み'], transcription: ['か', '', 'こ'] }]
+      )
+    );
+  });
+
+  it('converts mono ruby nodes with empty base spans', () => {
+    // Ok, this example doesn't make sense, but it will do
+    testDiv.innerHTML =
+      '<p><ruby>駆<rt>か</rt><rt>け</rt>込<rt>こ</rt>み</ruby></p>';
+    const textNode = testDiv.querySelector('p')!.firstChild!.firstChild as Text;
+
+    const result = getTextAtPoint({ point: getPoint(textNode, 0) });
+
+    expect(result?.sourceContext).toEqual(
+      sourceContext(
+        [],
+        [{ base: ['駆', '', '込', 'み'], transcription: ['か', 'け', 'こ'] }]
+      )
+    );
+  });
+
+  it('converts from part-way through a ruby base span', () => {
+    testDiv.innerHTML =
+      '<p>これは<ruby>指揮隊車<rt>しきたいしゃ</rt></ruby>です。</p>';
+    const textNode = testDiv.querySelector('p')!.childNodes[1]
+      .firstChild as Text;
+
+    const result = getTextAtPoint({ point: getPoint(textNode, 2) });
+
+    expect(result?.sourceContext).toEqual(
+      sourceContext(
+        ['これは'],
+        [{ base: ['指揮隊車'], transcription: ['しきたいしゃ'] }, 'です。'],
+        2
+      )
+    );
+  });
+
+  it('converts from part-way through a mono ruby base', () => {
+    testDiv.innerHTML =
+      '<p>注意：<ruby>駆<rt>か</rt>け<rt></rt>込<rt>こ</rt>み</ruby><ruby>乗車<rt>じょうしゃ</rt></ruby>はキケンです。</p>';
+    const textNode = testDiv.querySelector('p')!.childNodes[1]
+      .childNodes[4] as Text;
+
+    const result = getTextAtPoint({ point: getPoint(textNode, 0) });
+
+    expect(result?.sourceContext).toEqual(
+      sourceContext(
+        ['注意：'],
+        [
+          { base: ['駆', 'け', '込', 'み'], transcription: ['か', '', 'こ'] },
+          { base: ['乗車'], transcription: ['じょうしゃ'] },
+          'はキケンです。',
+        ],
+        2,
+        false
+      )
+    );
+  });
+
+  it('converts from the end of a ruby base span', () => {
+    testDiv.innerHTML =
+      '<p>これは<ruby>指揮隊車<rt>しきたいしゃ</rt></ruby>です。</p>';
+    const textNode = testDiv.querySelector('p')!.childNodes[1]
+      .firstChild as Text;
+
+    const result = getTextAtPoint({ point: getPoint(textNode, 4) });
+
+    expect(result?.sourceContext).toEqual(
+      sourceContext(
+        ['これは', { base: ['指揮隊車'], transcription: ['しきたいしゃ'] }],
+        ['です。']
+      )
+    );
+  });
+
+  it('converts from the start of a ruby base span', () => {
+    testDiv.innerHTML =
+      '<p>これは<ruby>指揮隊車<rt>しきたいしゃ</rt></ruby>です。</p>';
+    const textNode = testDiv.querySelector('p')!.childNodes[1]
+      .firstChild as Text;
+
+    const result = getTextAtPoint({ point: getPoint(textNode, 0) });
+
+    expect(result?.sourceContext).toEqual(
+      sourceContext(
+        ['これは'],
+        [{ base: ['指揮隊車'], transcription: ['しきたいしゃ'] }, 'です。']
+      )
+    );
+  });
+
+  it('converts adjacent ruby', () => {
+    testDiv.innerHTML =
+      '<p><ruby>予防<rt>よぼう</rt></ruby><ruby>接種<rt>せっしゅ</rt></ruby></p>';
+    const textNode = testDiv.querySelector('p')!.childNodes[1]
+      .firstChild as Text;
+
+    const result = getTextAtPoint({ point: getPoint(textNode, 1) });
+
+    expect(result?.sourceContext).toEqual(
+      sourceContext(
+        [{ base: ['予防'], transcription: ['よぼう'] }],
+        [{ base: ['接種'], transcription: ['せっしゅ'] }],
+        1
+      )
+    );
+  });
+
+  it('converts adjacent ruby at start', () => {
+    testDiv.innerHTML =
+      '<p><ruby>予防<rt>よぼう</rt></ruby><ruby>接種<rt>せっしゅ</rt></ruby></p>';
+    const textNode = testDiv.querySelector('p')!.childNodes[1]
+      .firstChild as Text;
+
+    const result = getTextAtPoint({ point: getPoint(textNode, 0) });
+
+    expect(result?.sourceContext).toEqual(
+      sourceContext(
+        [{ base: ['予防'], transcription: ['よぼう'] }],
+        [{ base: ['接種'], transcription: ['せっしゅ'] }]
+      )
+    );
+  });
+
+  it('converts from part-way through a ruby transcription span', () => {
+    testDiv.innerHTML =
+      '<p>これは<ruby>指揮隊車<rt id=target>しきたいしゃ</rt></ruby>です。</p>';
+    const textNode = testDiv.querySelector('#target')!.firstChild as Text;
+
+    const result = getTextAtPoint({ point: getPoint(textNode, 2) });
+
+    expect(result?.sourceContext).toEqual(
+      sourceContext(
+        ['これは'],
+        [{ base: ['指揮隊車'], transcription: ['しきたいしゃ'] }, 'です。'],
+        2,
+        true
+      )
+    );
+  });
+
+  it('converts from part-way through a mono ruby transcription', () => {
+    testDiv.innerHTML =
+      '<p><ruby>予防<rt>よぼう</rt>接種<rt id=target>せっしゅ</rt></ruby></p>';
+    const textNode = testDiv.querySelector('#target')!.firstChild as Text;
+
+    const result = getTextAtPoint({ point: getPoint(textNode, 2) });
+
+    expect(result?.sourceContext).toEqual(
+      sourceContext(
+        [],
+        [{ base: ['予防', '接種'], transcription: ['よぼう', 'せっしゅ'] }],
+        5,
+        true
+      )
+    );
+  });
+
+  // We're not _too_ fussed about nested ruby but we should check nothing blows
+  // up if we encounter it.
+  it('handles nested ruby (start in transcription)', () => {
+    testDiv.innerHTML = `<ruby><ruby>牧<rt id=target>ぼく</rt></ruby><rt>まき</rt></ruby
+      ><ruby><ruby>場<rt>じょう</rt></ruby><rt>ば</rt></ruby>`;
+    const textNode = testDiv.querySelector('#target')!.firstChild as Text;
+
+    const result = getTextAtPoint({ point: getPoint(textNode, 1) });
+
+    expect(result?.sourceContext).toEqual(
+      sourceContext(
+        [],
+        [
+          { base: ['牧'], transcription: ['ぼく'] },
+          { base: ['場'], transcription: ['じょう'] },
+        ],
+        1,
+        true
+      )
+    );
+  });
+
+  it('handles nested ruby (start in nested transcription)', () => {
+    testDiv.innerHTML = `<ruby><ruby>牧<rt>ぼく</rt></ruby><rt id=target>まき</rt></ruby
+      ><ruby><ruby>場<rt>じょう</rt></ruby><rt>ば</rt></ruby>`;
+    const textNode = testDiv.querySelector('#target')!.firstChild as Text;
+
+    const result = getTextAtPoint({ point: getPoint(textNode, 0) });
+
+    expect(result?.sourceContext).toEqual(
+      sourceContext(
+        [],
+        [
+          { base: ['牧'], transcription: ['まき'] },
+          { base: ['場'], transcription: ['ば'] },
+        ],
+        0,
+        true
+      )
+    );
+  });
+
+  it('handles nested ruby (start in base)', () => {
+    testDiv.innerHTML = `<ruby><ruby id=target>牧<rt>ぼく</rt></ruby><rt>まき</rt></ruby
+      ><ruby><ruby>場<rt>じょう</rt></ruby><rt>ば</rt></ruby>`;
+    const textNode = testDiv.querySelector('#target')!.firstChild as Text;
+
+    const result = getTextAtPoint({ point: getPoint(textNode, 0) });
+
+    expect(result?.sourceContext).toEqual(
+      sourceContext(
+        [],
+        [
+          { base: ['牧'], transcription: ['ぼく'] },
+          { base: ['場'], transcription: ['じょう'] },
+        ],
+        0
+      )
+    );
+  });
+
+  it('skips rp nodes', () => {
+    testDiv.innerHTML =
+      '<p><ruby>凄<rp>(</rp><rt>すご</rt><rp>)</rp></ruby>く<ruby id=target>素敵<rp>(</rp><rt>すてき</rt><rp>)</rp></ruby>です。</p>';
+    const textNode = testDiv.querySelector('#target')!.firstChild as Text;
+
+    const result = getTextAtPoint({ point: getPoint(textNode, 0) });
+
+    expect(result?.sourceContext).toEqual(
+      sourceContext(
+        [{ base: ['凄'], transcription: ['すご'] }, 'く'],
+        [{ base: ['素敵'], transcription: ['すてき'] }, 'です。']
+      )
+    );
+  });
+
+  it('handles text input', () => {
+    testDiv.innerHTML =
+      '<p>入力：<input id=target type="text" value="あいうえお">☆必須</p>';
+    const inputNode = testDiv.querySelector('#target') as HTMLInputElement;
+
+    makeMonospace(inputNode, 20);
+    const bbox = inputNode.getBoundingClientRect();
+    const point = { x: bbox.left + 22, y: bbox.top + bbox.height / 2 };
+
+    const result = getTextAtPoint({ point });
+
+    // We only get the input contents because we end up creating a mirror
+    // element to work from which isn't in the document.
+    //
+    // (That's fine for now. It probably wouldn't make sense to pick up context
+    // from surrounding elements anyway.)
+    expect(result?.sourceContext).toEqual(sourceContext(['あ'], ['いうえお']));
+  });
+});
+
+function getPoint(node: Node, start: number) {
+  const max =
+    node.nodeType === Node.TEXT_NODE ? (node as Text).data.length : Infinity;
+
+  const range = new Range();
+  range.setStart(node, Math.min(start, max));
+  range.setEnd(node, Math.min(start + 1, max));
+  const bbox = range.getBoundingClientRect();
+
+  return { x: bbox.left + bbox.width / 2, y: bbox.top + bbox.height / 2 };
+}
+
+function sourceContext(
+  prelude: Array<string | SourceRuby>,
+  source: Array<string | SourceRuby>,
+  sourceOffset: number = 0,
+  inTranscription?: boolean
+) {
+  return { prelude, source, sourceOffset, inTranscription };
+}

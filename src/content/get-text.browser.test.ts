@@ -19,6 +19,7 @@ import type {
   clearPreviousResult as clearPreviousResultFn,
   getTextAtPoint as getTextAtPointFn,
 } from './get-text';
+import { makeMonospace } from './get-text-test-utils';
 import type { TextRange } from './text-range';
 
 declare global {
@@ -2677,18 +2678,6 @@ function getBboxForCodepointAtOffset(node: Text, start: number) {
   range.setStart(node, start);
   range.setEnd(node, end);
   return range.getBoundingClientRect();
-}
-
-// We can't get glyph metrics for characters in text inputs (<input> or
-// <textarea>) so we just set various CSS properties to try to ensure characters
-// have a known width and spacing from which we can estimate positions.
-function makeMonospace(elem: HTMLElement, advance: number) {
-  elem.style.padding = '0px';
-  elem.style.fontSize = `${advance}px`;
-  elem.style.fontFamily = 'Noto Sans JP';
-  elem.style.fontKerning = 'none';
-  elem.style.fontVariantLigatures = 'none';
-  elem.style.letterSpacing = `calc(${advance}px - 1ic)`;
 }
 
 class DebuggingDot {
