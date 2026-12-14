@@ -719,11 +719,12 @@ describe('getTextAtPoint (source context)', () => {
       ({ role }) => {
         // Based on the pdf.js vertical text markup in get-text.browser.test.ts.
         // pdf.js builds this markup without whitespace between the elements.
+        // `position: absolute` makes each span compute to `display: block`.
         const chars = ['一', '生', '懸', '命', '、'];
-        testDiv.innerHTML = `<div class="textLayer" style="width: 10px; height: 120px">${chars
+        testDiv.innerHTML = `<div class="textLayer" style="position: relative; font: 16px monospace">${chars
           .map(
             (char, i) =>
-              `<span style="position: absolute; left: 1.764px; top: ${26.745 + i * 18.71}px; font-size: 16.5338px; font-family: monospace;" role="presentation" dir="ltr">${char}</span><br${role}>`
+              `<span style="position: absolute; top: ${i * 1.5}em" role="presentation">${char}</span><br${role}>`
           )
           .join('')}</div>`;
         const textNode = testDiv.querySelector('span')!.firstChild as Text;
