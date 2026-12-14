@@ -204,15 +204,16 @@ export function scanText({
     sourceContext.sourceOffset =
       sourceBuilder.getRubyOffset(sourceContext.inTranscription) + offset;
     // The sentence only reads base text. For a lookup in an <rt>, point at the
-    // start of the ruby base.
+    // base span that <rt> annotates.
     sourceContext.baseOffset = sourceContext.inTranscription
-      ? 0
+      ? sourceBuilder.getRtBaseOffset()
       : sourceContext.sourceOffset;
   } else if (rubyElement) {
     preludeBuilder.flush();
     sourceContext.sourceOffset = offset;
-    // As above. This is the first text of the ruby, so if it's in an <rt>, the
-    // <rt> comes before its base text.
+    // This is the first text of the ruby. If it's in an <rt>, that <rt> comes
+    // before its base text, so we can't pair them. Point at the start of the
+    // ruby base instead.
     sourceContext.baseOffset = rtLevel > 0 ? 0 : offset;
     sourceBuilder = new SourceContextBuilder(
       sourceContext.source,
@@ -792,6 +793,29 @@ class SourceContextBuilder {
       ? this.#rubyContext.ruby.transcription
       : this.#rubyContext.ruby.base;
     return parts.reduce((sum, part) => sum + part.length, 0);
+  }
+
+  /**
+   * Returns where the base span that the current <rt> annotates starts in the
+   * ruby's base text.
+   *
+   * SourceRuby pairs `base[i]` with `transcription[i]`. If the ruby starts
+   * with an <rt>, `base[0]` is empty and every later pair is off by one. If
+   * the current <rt> has no base span, its `base` entry is empty too. In both
+   * cases, we return 0, the start of the ruby base.
+   */
+  getRtBaseOffset(): number {
+    if (!this.#rubyContext) {
+      return 0;
+    }
+
+    const { base, transcription } = this.#rubyContext.ruby;
+    const rtIndex = transcription.length - 1;
+    if (!base[0] || !base[rtIndex]) {
+      return 0;
+    }
+
+    return base.slice(0, rtIndex).reduce((sum, part) => sum + part.length, 0);
   }
 }
 

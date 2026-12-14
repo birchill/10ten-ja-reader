@@ -19,7 +19,11 @@ export type SourceSentence = {
    *
    * A sentence holds only ruby base text. So when the lookup starts in an
    * <rt>, `text` doesn't contain the looked-up text. Then `offset` points at
-   * the start of that ruby's base text.
+   * the start of the base span that <rt> annotates, e.g. 仮 for a lookup at
+   * が in 振<rt>ふ</rt>り<rt></rt>仮<rt>が</rt>名<rt>な</rt>. If we can't pair
+   * the <rt> with its base span, `offset` points at the start of the ruby's
+   * base text instead. That happens when an <rt> comes before its base text,
+   * or when the <rt> has no base span of its own.
    */
   offset: number;
 
