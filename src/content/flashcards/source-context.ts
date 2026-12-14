@@ -135,10 +135,6 @@ export function buildSourceContext(
   };
 }
 
-function isNotBreak(part: RawSourcePart): part is string | SourceRuby {
-  return part !== SOURCE_BREAK;
-}
-
 // ----------------------------------------------------------------------------
 //
 // Breaks
@@ -151,6 +147,10 @@ function trimPreludeByBreaks(
   return prelude
     .slice(prelude.lastIndexOf(SOURCE_BREAK) + 1)
     .filter(isNotBreak);
+}
+
+function isNotBreak(part: RawSourcePart): part is string | SourceRuby {
+  return part !== SOURCE_BREAK;
 }
 
 function trimSourceByBreaks(
