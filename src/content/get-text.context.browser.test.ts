@@ -541,6 +541,328 @@ describe('getTextAtPoint (source context)', () => {
     // from surrounding elements anyway.)
     expect(result?.sourceContext).toEqual(sourceContext(['あ'], ['いうえお']));
   });
+
+  describe('sentence', () => {
+    it('reads the whole sentence past a 。 inside a quote', () => {
+      testDiv.innerHTML =
+        '<p>前の文です。彼は「行こう。」と言った、<ruby>今日<rt>きょう</rt></ruby>は晴れです！明日は雨。</p>';
+      const textNode = testDiv.querySelector('p')!.childNodes[2] as Text;
+
+      const result = getTextAtPoint({ point: getPoint(textNode, 1) });
+
+      // The excerpt stops at the first 。 even inside the quote.
+      expect(result?.sourceContext?.excerpt).toEqual({
+        prelude: [
+          '」と言った、',
+          { base: ['今日'], transcription: ['きょう'] },
+          'は',
+        ],
+        source: ['晴れです！'],
+        sourceOffset: 0,
+      });
+      expect(result?.sourceContext?.sentence).toEqual({
+        text: '彼は「行こう。」と言った、今日は晴れです！',
+        offset: 16,
+        truncated: 'none',
+      });
+    });
+
+    it('stops at the start and end of a nested block', () => {
+      testDiv.innerHTML = '見出し<p>段落です</p>本文の文<div>後ろ</div>';
+      const textNode = testDiv.childNodes[2] as Text;
+
+      const result = getTextAtPoint({ point: getPoint(textNode, 0) });
+
+      expect(result?.sourceContext?.sentence).toEqual({
+        text: '本文の文',
+        offset: 0,
+        truncated: 'none',
+      });
+      // The flashcard excerpt stops at the same blocks.
+      expect(result?.sourceContext?.excerpt.prelude).toEqual([]);
+      expect(result?.sourceContext?.excerpt.source).toEqual(['本文の文']);
+    });
+
+    it('reads across line breaks, like the lookup', () => {
+      testDiv.innerHTML = '<p>今日は<br>いい天気です。<br>次の文</p>';
+      const textNode = testDiv.querySelector('p')!.firstChild as Text;
+
+      const result = getTextAtPoint({ point: getPoint(textNode, 0) });
+
+      expect(result?.text).toBe('今日はいい天気です');
+      expect(result?.sourceContext?.sentence).toEqual({
+        text: '今日はいい天気です。',
+        offset: 0,
+        truncated: 'none',
+      });
+      expect(result?.sourceContext?.excerpt.prelude).toEqual([]);
+      expect(result?.sourceContext?.excerpt.source).toEqual([
+        '今日はいい天気です。',
+      ]);
+    });
+
+    it('stops at a block element with no text', () => {
+      testDiv.innerHTML = '<div>見出し<hr>本文です</div>';
+      const textNode = testDiv.querySelector('div')!.childNodes[2] as Text;
+
+      const result = getTextAtPoint({ point: getPoint(textNode, 0) });
+
+      expect(result?.sourceContext?.sentence).toEqual({
+        text: '本文です',
+        offset: 0,
+        truncated: 'none',
+      });
+    });
+
+    it('stops at an empty block element', () => {
+      testDiv.innerHTML = '<div>前の文<div></div>後の文です</div>';
+      const textNode = testDiv.querySelector('div')!.childNodes[2] as Text;
+
+      const result = getTextAtPoint({ point: getPoint(textNode, 0) });
+
+      expect(result?.sourceContext?.sentence?.text).toBe('後の文です');
+    });
+
+    it('ignores hidden block elements', () => {
+      testDiv.innerHTML = '<div>一つの<hr style="display: none">文です</div>';
+      const textNode = testDiv.querySelector('div')!.childNodes[2] as Text;
+
+      const result = getTextAtPoint({ point: getPoint(textNode, 0) });
+
+      expect(result?.sourceContext?.sentence?.text).toBe('一つの文です');
+    });
+
+    it('stops at a nested block right after the looked-up text', () => {
+      testDiv.innerHTML = '本文の文<div>後ろ</div>続き';
+      const textNode = testDiv.firstChild as Text;
+
+      const result = getTextAtPoint({ point: getPoint(textNode, 0) });
+
+      expect(result?.sourceContext?.sentence?.text).toBe('本文の文');
+    });
+
+    it('stops at a nested list right after the looked-up text', () => {
+      testDiv.innerHTML =
+        '<ul><li>果物<ul><li>りんご</li></ul>その他</li></ul>';
+      const textNode = testDiv.querySelector('li')!.firstChild as Text;
+
+      const result = getTextAtPoint({ point: getPoint(textNode, 0) });
+
+      expect(result?.sourceContext?.sentence?.text).toBe('果物');
+    });
+
+    it('stops at newlines in preformatted text', () => {
+      testDiv.innerHTML =
+        '<div style="white-space: pre-wrap">今日は晴れ\n明日は雨です</div>';
+      const textNode = testDiv.querySelector('div')!.firstChild as Text;
+
+      const secondLine = getTextAtPoint({ point: getPoint(textNode, 6) });
+      expect(secondLine?.sourceContext?.sentence?.text).toBe('明日は雨です');
+
+      const midSecondLine = getTextAtPoint({ point: getPoint(textNode, 9) });
+      expect(midSecondLine?.sourceContext?.sentence).toEqual({
+        text: '明日は雨です',
+        offset: 3,
+        truncated: 'none',
+      });
+      // The flashcard excerpt stops at the same newline.
+      expect(midSecondLine?.sourceContext?.excerpt.prelude).toEqual(['明日は']);
+
+      const firstLine = getTextAtPoint({ point: getPoint(textNode, 0) });
+      expect(firstLine?.sourceContext?.sentence?.text).toBe('今日は晴れ');
+      expect(firstLine?.sourceContext?.excerpt.source).toEqual(['今日は晴れ']);
+    });
+
+    it('ignores newlines that show as spaces', () => {
+      testDiv.innerHTML = '<p>今日は\n晴れです</p>';
+      const textNode = testDiv.querySelector('p')!.firstChild as Text;
+
+      const result = getTextAtPoint({ point: getPoint(textNode, 4) });
+
+      expect(result?.sourceContext?.sentence?.text).toBe('今日は晴れです');
+    });
+
+    it('ignores newlines that show as spaces in a shadow root', () => {
+      const host = document.createElement('div');
+      testDiv.append(host);
+      const shadowRoot = host.attachShadow({ mode: 'open' });
+      shadowRoot.innerHTML =
+        '\n  <span>今日は</span>\n  <span>晴れです</span>\n';
+      const textNode = shadowRoot.querySelectorAll('span')[1]!
+        .firstChild as Text;
+
+      const result = getTextAtPoint({ point: getPoint(textNode, 0) });
+
+      expect(result?.sourceContext?.sentence?.text).toBe('今日は 晴れです');
+    });
+
+    it('stops at newlines in a textarea', () => {
+      testDiv.innerHTML = '<textarea>一行目\n二行目です</textarea>';
+      const textAreaNode = testDiv.firstChild as HTMLTextAreaElement;
+
+      makeMonospace(textAreaNode, 20);
+      textAreaNode.style.lineHeight = '30px';
+      const bbox = textAreaNode.getBoundingClientRect();
+      // The middle of the first character on the second line
+      const point = { x: bbox.left + 10, y: bbox.top + 45 };
+
+      const result = getTextAtPoint({ point });
+
+      expect(result?.sourceContext?.sentence?.text).toBe('二行目です');
+    });
+
+    it.each([
+      { name: 'with', role: ' role="presentation"' },
+      { name: 'without', role: '' },
+    ])(
+      'reads across the line breaks in a pdf.js text layer $name a role',
+      ({ role }) => {
+        // Based on the pdf.js vertical text markup in get-text.browser.test.ts.
+        // pdf.js builds this markup without whitespace between the elements.
+        // `position: absolute` makes each span compute to `display: block`.
+        const chars = ['一', '生', '懸', '命', '、'];
+        testDiv.innerHTML = `<div class="textLayer" style="position: relative; font: 16px monospace">${chars
+          .map(
+            (char, i) =>
+              `<span style="position: absolute; top: ${i * 1.5}em" role="presentation">${char}</span><br${role}>`
+          )
+          .join('')}</div>`;
+        const textNode = testDiv.querySelector('span')!.firstChild as Text;
+
+        const result = getTextAtPoint({ point: getPoint(textNode, 0) });
+
+        expect(result?.text).toBe('一生懸命');
+        expect(result?.sourceContext?.sentence).toEqual({
+          text: '一生懸命、',
+          offset: 0,
+          truncated: 'none',
+        });
+        expect(result?.sourceContext?.excerpt.source).toEqual(['一生懸命、']);
+      }
+    );
+
+    it('reads ruby base text and measures the offset within it', () => {
+      testDiv.innerHTML =
+        '<p>前の文。今日は<ruby>漢字<rp>(</rp><rt>かんじ</rt><rp>)</rp></ruby>を勉強する。次の文。</p>';
+      const baseTextNode = testDiv.querySelector('ruby')!.firstChild as Text;
+      const afterRubyTextNode = testDiv.querySelector('p')!.lastChild as Text;
+
+      const inBase = getTextAtPoint({ point: getPoint(baseTextNode, 1) });
+      expect(inBase?.sourceContext?.sentence).toEqual({
+        text: '今日は漢字を勉強する。',
+        offset: 4,
+        truncated: 'none',
+      });
+
+      const afterRuby = getTextAtPoint({
+        point: getPoint(afterRubyTextNode, 0),
+      });
+      expect(afterRuby?.sourceContext?.sentence).toEqual({
+        text: '今日は漢字を勉強する。',
+        offset: 5,
+        truncated: 'none',
+      });
+    });
+
+    it('reads ruby base text when looking up a transcription', () => {
+      testDiv.innerHTML =
+        '<p>今日は<ruby>漢字<rp>(</rp><rt>かんじ</rt><rp>)</rp></ruby>を勉強する。</p>';
+      const textNode = testDiv.querySelector('rt')!.firstChild as Text;
+
+      const result = getTextAtPoint({ point: getPoint(textNode, 2) });
+
+      expect(result?.text).toBe('じを勉強する');
+      expect(result?.sourceContext?.sentence).toEqual({
+        text: '今日は漢字を勉強する。',
+        offset: 3,
+        truncated: 'none',
+      });
+    });
+
+    it('reads ruby base text when an <rt> comes before its base', () => {
+      testDiv.innerHTML = '<p>これは<ruby><rt>かんじ</rt>漢字</ruby>です。</p>';
+      const textNode = testDiv.querySelector('rt')!.firstChild as Text;
+
+      const result = getTextAtPoint({ point: getPoint(textNode, 1) });
+
+      expect(result?.text).toBe('んじです');
+      expect(result?.sourceContext?.sentence).toEqual({
+        text: 'これは漢字です。',
+        offset: 3,
+        truncated: 'none',
+      });
+    });
+
+    it('points at the base span of the looked-up <rt>', () => {
+      testDiv.innerHTML =
+        '<p>これは<ruby>振<rt>ふ</rt>り<rt></rt>仮<rt>が</rt>名<rt>な</rt></ruby>です。</p>';
+      const textNode = testDiv.querySelectorAll('rt')[2].firstChild as Text;
+
+      const result = getTextAtPoint({ point: getPoint(textNode, 0) });
+
+      expect(result?.text).toBe('がなです');
+      expect(result?.sourceContext?.sentence).toEqual({
+        text: 'これは振り仮名です。',
+        offset: 5,
+        truncated: 'none',
+      });
+    });
+
+    it('points at the start of the ruby base when the <rt> pairing is off', () => {
+      // Each <rt> comes before its base span here, so we can't pair が with 仮.
+      testDiv.innerHTML =
+        '<p>これは<ruby><rt>ふ</rt>振<rt>が</rt>仮</ruby>です。</p>';
+      const textNode = testDiv.querySelectorAll('rt')[1].firstChild as Text;
+
+      const result = getTextAtPoint({ point: getPoint(textNode, 0) });
+
+      expect(result?.sourceContext?.sentence).toEqual({
+        text: 'これは振仮です。',
+        offset: 3,
+        truncated: 'none',
+      });
+    });
+
+    it('points at the start of the ruby base for an <rt> without a base span', () => {
+      testDiv.innerHTML =
+        '<p>これは<ruby>駆<rt>か</rt><rt>け</rt>込<rt>こ</rt>み</ruby>です。</p>';
+      const rtNodes = testDiv.querySelectorAll('rt');
+
+      const withoutBase = getTextAtPoint({
+        point: getPoint(rtNodes[1].firstChild!, 0),
+      });
+      expect(withoutBase?.sourceContext?.sentence).toEqual({
+        text: 'これは駆込みです。',
+        offset: 3,
+        truncated: 'none',
+      });
+
+      // A later <rt> with its own base span still pairs with it.
+      const afterEmptyBase = getTextAtPoint({
+        point: getPoint(rtNodes[2].firstChild!, 0),
+      });
+      expect(afterEmptyBase?.sourceContext?.sentence).toEqual({
+        text: 'これは駆込みです。',
+        offset: 4,
+        truncated: 'none',
+      });
+    });
+
+    it('keeps base text without an <rt> when looking up a transcription', () => {
+      testDiv.innerHTML =
+        '<p>注意：<ruby>駆<rt>か</rt>け<rt></rt>込<rt>こ</rt>み</ruby><ruby>乗車<rt>じょうしゃ</rt></ruby>はキケンです。</p>';
+      const textNode = testDiv.querySelectorAll('rt')[3].firstChild as Text;
+
+      const result = getTextAtPoint({ point: getPoint(textNode, 0) });
+
+      expect(result?.text).toBe('じょうしゃはキケンです');
+      expect(result?.sourceContext?.sentence).toEqual({
+        text: '注意：駆け込み乗車はキケンです。',
+        offset: 7,
+        truncated: 'none',
+      });
+    });
+  });
 });
 
 function getPoint(node: Node, start: number) {
@@ -561,5 +883,10 @@ function sourceContext(
   sourceOffset: number = 0,
   inTranscription?: boolean
 ) {
-  return { inTranscription, excerpt: { prelude, source, sourceOffset } };
+  return {
+    inTranscription,
+    excerpt: { prelude, source, sourceOffset },
+    // The sentence tests check this.
+    sentence: expect.any(Object),
+  };
 }
