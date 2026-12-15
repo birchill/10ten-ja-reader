@@ -6,6 +6,8 @@ export type SourceSentence = {
   /**
    * The sentence as plain text.
    *
+   * A <br> becomes a '\n', but the sentence reads across it.
+   *
    * We cut a sentence longer than MAX_SOURCE_SENTENCE_LENGTH down to the part
    * around the looked-up text. `truncated` says which side we cut.
    */

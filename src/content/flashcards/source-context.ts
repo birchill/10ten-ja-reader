@@ -65,7 +65,8 @@ export type SourceExcerpt = {
  * and trim the excerpt.
  *
  * The fields mean the same as in SourceContext and SourceExcerpt, but
- * `prelude` and `source` are untrimmed and may contain SOURCE_BREAK parts.
+ * `prelude` and `source` are untrimmed and may contain SOURCE_BREAK and
+ * SOURCE_LINE_BREAK parts.
  */
 export type RawSourceContext = {
   prelude: Array<RawSourcePart>;
@@ -81,13 +82,21 @@ export type RawSourceContext = {
   baseOffset: number;
 };
 
-export type RawSourcePart = string | SourceRuby | typeof SOURCE_BREAK;
+export type RawSourcePart =
+  string | SourceRuby | typeof SOURCE_BREAK | typeof SOURCE_LINE_BREAK;
 
 /**
  * Marks a block boundary or a newline in preformatted text in a
  * RawSourceContext.
  */
 export const SOURCE_BREAK = Symbol('source break');
+
+/**
+ * Marks a <br> in a RawSourceContext. Unlike SOURCE_BREAK, it doesn't end the
+ * sentence or the excerpt. The sentence keeps it as a '\n' and the excerpt
+ * drops it.
+ */
+export const SOURCE_LINE_BREAK = Symbol('source line break');
 
 export type SourceRuby = {
   /**
@@ -157,7 +166,7 @@ function trimPreludeByBreaks(
 }
 
 function isNotBreak(part: RawSourcePart): part is string | SourceRuby {
-  return part !== SOURCE_BREAK;
+  return part !== SOURCE_BREAK && part !== SOURCE_LINE_BREAK;
 }
 
 function trimSourceByBreaks(
@@ -318,6 +327,8 @@ function flattenParts(parts: Array<RawSourcePart>): {
   for (const part of parts) {
     if (part === SOURCE_BREAK) {
       breaks.push(text.length);
+    } else if (part === SOURCE_LINE_BREAK) {
+      text += '\n';
     } else if (typeof part === 'string') {
       text += part;
     } else {

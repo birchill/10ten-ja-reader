@@ -11,6 +11,7 @@ import {
   type RawSourceContext,
   type RawSourcePart,
   SOURCE_BREAK,
+  SOURCE_LINE_BREAK,
   type SourceContext,
   type SourceRuby,
   buildSourceContext,
@@ -476,6 +477,10 @@ function isBlockBoundary(element: Element): boolean {
   );
 }
 
+function isLineBreak(element: Element): boolean {
+  return element.tagName === 'BR' && element.checkVisibility();
+}
+
 function isVisibleTextNode(node: Node): node is Text {
   const parent = node.parentElement;
   return (
@@ -668,6 +673,16 @@ class SourceContextBuilder {
     this.addBreakIfNeeded(node);
 
     if (node.nodeType === Node.ELEMENT_NODE) {
+      // Like a break, don't add a line break inside a ruby.
+      if (
+        isLineBreak(node as Element) &&
+        !this.#rubyContext?.rubyElement.contains(node)
+      ) {
+        this.flush();
+        this.#target.push(SOURCE_LINE_BREAK);
+        return;
+      }
+
       if (
         this.#rubyContext &&
         (node as Element).tagName === 'RT' &&
@@ -844,9 +859,10 @@ function collapseWhitespace(text: string) {
   // We could make this take the corresponding Text node and look at the
   // computed value of `white-space-collapse` and not collapse whitespaces if
   // it's set to `preserve` or `preserve-spaces` but since we don't currently
-  // preserve newlines in any case it's hard to imagine a situation where that
-  // would actually be useful. (If we preserved spaces, we could imagine poetry
-  // etc. being relevant.)
+  // preserve newlines in text in any case (only a <br> becomes a newline in
+  // the source sentence) it's hard to imagine a situation where that would
+  // actually be useful. (If we preserved spaces, we could imagine poetry etc.
+  // being relevant.)
   //
   // Also, although we read computed styles in some other places, in general
   // we prefer to avoid it in case we end up triggering a style flush.
