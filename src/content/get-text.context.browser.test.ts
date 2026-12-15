@@ -561,5 +561,5 @@ function sourceContext(
   sourceOffset: number = 0,
   inTranscription?: boolean
 ) {
-  return { prelude, source, sourceOffset, inTranscription };
+  return { inTranscription, excerpt: { prelude, source, sourceOffset } };
 }
