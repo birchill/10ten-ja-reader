@@ -89,14 +89,14 @@ describe('extractSentence', () => {
   });
 
   it('stops an unclosed quote at a break', () => {
-    const text = '「雨だ。寒い\n次の行。';
+    const [text, breaks] = joinWithBreaks('「雨だ。寒い', '次の行。');
 
-    expect(extractSentence(text, text.indexOf('寒'))).toEqual({
+    expect(extractSentence(text, text.indexOf('寒'), breaks)).toEqual({
       text: '「雨だ。寒い',
       offset: 4,
       truncated: 'none',
     });
-    expect(extractSentence(text, text.indexOf('次'))).toEqual({
+    expect(extractSentence(text, text.indexOf('次'), breaks)).toEqual({
       text: '次の行。',
       offset: 0,
       truncated: 'none',
@@ -135,12 +135,45 @@ describe('extractSentence', () => {
   });
 
   it('stops at breaks', () => {
-    const text = '一行目\n二行目の文\n三行目';
+    const [text, breaks] = joinWithBreaks('一行目', '二行目の文', '三行目');
 
-    expect(extractSentence(text, text.indexOf('文'))).toEqual({
+    expect(extractSentence(text, text.indexOf('文'), breaks)).toEqual({
       text: '二行目の文',
       offset: 4,
       truncated: 'none',
+    });
+  });
+
+  it('starts at a break right before the looked-up text', () => {
+    const [text, breaks] = joinWithBreaks('前の行', '今日は晴れ');
+
+    expect(extractSentence(text, text.indexOf('今'), breaks)).toEqual({
+      text: '今日は晴れ',
+      offset: 0,
+      truncated: 'none',
+    });
+  });
+
+  it('keeps line breaks in the sentence', () => {
+    const text = '前の文。\n古池や\n蛙飛び込む\n水の音。\n次の文';
+
+    expect(extractSentence(text, text.indexOf('蛙'))).toEqual({
+      text: '古池や\n蛙飛び込む\n水の音。',
+      offset: 4,
+      truncated: 'none',
+    });
+  });
+
+  it('counts line breaks towards the cap', () => {
+    const half = MAX_SOURCE_SENTENCE_LENGTH / 2;
+    const text = 'あ\n'.repeat(half) + '単' + '\nい'.repeat(half) + '。';
+
+    // Each '\n' is one code unit. The end of the cut lands after a '\n',
+    // which we trim.
+    expect(extractSentence(text, text.indexOf('単'))).toEqual({
+      text: 'あ\n'.repeat(half / 2) + '単' + '\nい'.repeat(half / 2 - 1),
+      offset: half,
+      truncated: 'both',
     });
   });
 
@@ -238,10 +271,12 @@ describe('extractSentence', () => {
     // Without the U+3000 indent, the sentence is exactly the cap long.
     const before = MAX_SOURCE_SENTENCE_LENGTH / 2;
     const after = MAX_SOURCE_SENTENCE_LENGTH - before - '単。'.length;
-    const text =
-      '前の文。\n　' + 'あ'.repeat(before) + '単' + 'い'.repeat(after) + '。';
+    const [text, breaks] = joinWithBreaks(
+      '前の文。',
+      '　' + 'あ'.repeat(before) + '単' + 'い'.repeat(after) + '。'
+    );
 
-    expect(extractSentence(text, text.indexOf('単'))).toEqual({
+    expect(extractSentence(text, text.indexOf('単'), breaks)).toEqual({
       text: 'あ'.repeat(before) + '単' + 'い'.repeat(after) + '。',
       offset: before,
       truncated: 'none',
@@ -252,17 +287,34 @@ describe('extractSentence', () => {
     // Without the trailing spaces, the sentence is exactly the cap long.
     const before = MAX_SOURCE_SENTENCE_LENGTH / 2;
     const after = MAX_SOURCE_SENTENCE_LENGTH - before - '単'.length;
-    const text =
-      '前の文。\n' +
-      'あ'.repeat(before) +
-      '単' +
-      'い'.repeat(after) +
-      '  \n次の行';
+    const [text, breaks] = joinWithBreaks(
+      '前の文。',
+      'あ'.repeat(before) + '単' + 'い'.repeat(after) + '  ',
+      '次の行'
+    );
 
-    expect(extractSentence(text, text.indexOf('単'))).toEqual({
+    expect(extractSentence(text, text.indexOf('単'), breaks)).toEqual({
       text: 'あ'.repeat(before) + '単' + 'い'.repeat(after),
       offset: before,
       truncated: 'none',
     });
   });
 });
+
+// Joins `lines` into one text with a break between each, as for block
+// boundaries.
+function joinWithBreaks(
+  ...lines: Array<string>
+): [text: string, breaks: Array<number>] {
+  let text = '';
+  const breaks: Array<number> = [];
+
+  for (const [i, line] of lines.entries()) {
+    if (i > 0) {
+      breaks.push(text.length);
+    }
+    text += line;
+  }
+
+  return [text, breaks];
+}

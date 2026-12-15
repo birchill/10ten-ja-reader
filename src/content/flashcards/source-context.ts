@@ -302,26 +302,28 @@ function extractContextSentence({
   source,
   baseOffset,
 }: RawSourceContext): SourceSentence {
-  const preludeText = flattenParts(prelude);
-  const text = preludeText + flattenParts(source);
+  const preludeLength = flattenParts(prelude).text.length;
+  const { text, breaks } = flattenParts([...prelude, ...source]);
 
-  return extractSentence(text, preludeText.length + baseOffset);
+  return extractSentence(text, preludeLength + baseOffset, breaks);
 }
 
-function flattenParts(parts: Array<RawSourcePart>): string {
-  return parts.map(flattenPart).join('');
-}
+function flattenParts(parts: Array<RawSourcePart>): {
+  text: string;
+  breaks: Array<number>;
+} {
+  let text = '';
+  const breaks: Array<number> = [];
 
-function flattenPart(part: RawSourcePart): string {
-  // extractSentence reads '\n' as a break. The collected text never contains
-  // newlines since we collapse them, so this '\n' can't be confused with one.
-  if (part === SOURCE_BREAK) {
-    return '\n';
+  for (const part of parts) {
+    if (part === SOURCE_BREAK) {
+      breaks.push(text.length);
+    } else if (typeof part === 'string') {
+      text += part;
+    } else {
+      text += part.base.join('');
+    }
   }
 
-  if (typeof part === 'string') {
-    return part;
-  }
-
-  return part.base.join('');
+  return { text, breaks };
 }
