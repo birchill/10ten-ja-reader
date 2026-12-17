@@ -213,6 +213,30 @@ export class Config {
     }
   }
 
+  async #saveLocalSettings(
+    setting: keyof NonNullable<Settings['localSettings']>,
+    localSettings: NonNullable<Settings['localSettings']>
+  ) {
+    this.#settings.localSettings = localSettings;
+
+    try {
+      await browser.storage.local.set({ settings: localSettings });
+    } catch (e) {
+      // Safari can include the entire settings object in the error message.
+      const reason = (e instanceof Error ? e.message : String(e)).replace(
+        /Failed to insert value [\s\S]* for key settings\.?$/,
+        'Failed to insert value for key settings.'
+      );
+      void Bugsnag.notify(
+        new ExtensionStorageError({
+          key: `settings.${setting}`,
+          action: 'set',
+        }),
+        { severity: 'warning', metadata: { storage: { reason } } }
+      );
+    }
+  }
+
   get ready(): Promise<void> {
     return this.#readyPromise;
   }
@@ -556,8 +580,7 @@ export class Config {
     } else {
       localSettings.canHover = false;
     }
-    this.#settings.localSettings = localSettings;
-    void browser.storage.local.set({ settings: localSettings });
+    void this.#saveLocalSettings('canHover', localSettings);
   }
 
   // bunproDisplay: Defaults to false
@@ -1137,8 +1160,7 @@ export class Config {
     } else {
       localSettings.popupInteractive = false;
     }
-    this.#settings.localSettings = localSettings;
-    void browser.storage.local.set({ settings: localSettings });
+    void this.#saveLocalSettings('popupInteractive', localSettings);
   }
 
   // popupStyle: Defaults to 'default'
@@ -1270,12 +1292,10 @@ export class Config {
     } else {
       localSettings.showPuck = value;
     }
-    this.#settings.localSettings = localSettings;
-
     // If value is 'hide' we should reset the puck state but since that writes
     // to the same key in local storage we should wait for the current write to
     // complete first.
-    void browser.storage.local.set({ settings: localSettings }).finally(() => {
+    void this.#saveLocalSettings('showPuck', localSettings).then(() => {
       if (value === 'hide') {
         this.puckState = undefined;
       }
@@ -1308,9 +1328,7 @@ export class Config {
     } else {
       localSettings.puckState = value;
     }
-    this.#settings.localSettings = localSettings;
-
-    void browser.storage.local.set({ settings: localSettings });
+    void this.#saveLocalSettings('puckState', localSettings);
   }
 
   // showRomaji: Defaults to false
