@@ -6,6 +6,8 @@ export type SourceSentence = {
   /**
    * The sentence as plain text.
    *
+   * A <br> becomes a '\n', but the sentence reads across it.
+   *
    * We cut a sentence longer than MAX_SOURCE_SENTENCE_LENGTH down to the part
    * around the looked-up text. `truncated` says which side we cut.
    */
@@ -53,22 +55,23 @@ export type SentenceTruncation = 'none' | 'start' | 'end' | 'both';
  */
 export const MAX_SOURCE_SENTENCE_LENGTH = 200;
 
-const SENTENCE_BREAK = '\n';
-
 /**
  * Returns the sentence around the looked-up text, which starts at
  * `lookupStart` in `text`.
  *
- * A sentence ends at a sentence ending, such as 。 or ！」, or at a '\n'. So
- * the caller must collapse any newline that isn't a break.
+ * A sentence ends at a sentence ending, such as 。 or ！」, or at a break.
+ * `breaks` holds the positions in `text` where a break falls, such as a block
+ * boundary. A break at position i falls just before `text[i]`. A '\n' in
+ * `text` isn't a break.
  */
 export function extractSentence(
   text: string,
-  lookupStart: number
+  lookupStart: number,
+  breaks: ReadonlyArray<number> = []
 ): SourceSentence {
   lookupStart = Math.min(lookupStart, text.length);
 
-  let [start, end] = findSentenceBounds(text, lookupStart);
+  let [start, end] = findSentenceBounds(text, lookupStart, new Set(breaks));
 
   // Trim whitespace before applying the cap, so an indent or trailing spaces
   // don't push a sentence over it.
@@ -128,22 +131,24 @@ export function extractSentence(
  */
 function findSentenceBounds(
   text: string,
-  lookupStart: number
+  lookupStart: number,
+  breaks: ReadonlySet<number>
 ): [start: number, end: number] {
   let start = 0;
   let quoteDepth = 0;
 
   for (let i = 0; i < text.length; i++) {
-    const char = text[i]!;
-    if (char === SENTENCE_BREAK) {
-      if (i >= lookupStart) {
+    // A break just before the looked-up text starts the sentence, so only a
+    // later one ends it.
+    if (breaks.has(i)) {
+      if (i > lookupStart) {
         return [start, i];
       }
-      start = i + 1;
+      start = i;
       quoteDepth = 0;
-      continue;
     }
 
+    const char = text[i]!;
     if (isOpeningQuote(char)) {
       quoteDepth++;
       continue;

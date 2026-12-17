@@ -583,7 +583,7 @@ describe('getTextAtPoint (source context)', () => {
       expect(result?.sourceContext?.excerpt.source).toEqual(['本文の文']);
     });
 
-    it('reads across line breaks, like the lookup', () => {
+    it('reads across line breaks, like the lookup, and keeps them', () => {
       testDiv.innerHTML = '<p>今日は<br>いい天気です。<br>次の文</p>';
       const textNode = testDiv.querySelector('p')!.firstChild as Text;
 
@@ -591,14 +591,79 @@ describe('getTextAtPoint (source context)', () => {
 
       expect(result?.text).toBe('今日はいい天気です');
       expect(result?.sourceContext?.sentence).toEqual({
-        text: '今日はいい天気です。',
+        text: '今日は\nいい天気です。',
         offset: 0,
         truncated: 'none',
       });
+      // The flashcard excerpt drops the line breaks.
       expect(result?.sourceContext?.excerpt.prelude).toEqual([]);
       expect(result?.sourceContext?.excerpt.source).toEqual([
         '今日はいい天気です。',
       ]);
+    });
+
+    it('keeps the line breaks of a poem', () => {
+      testDiv.innerHTML = '<p>古池や<br>蛙飛び込む<br>水の音</p>';
+      const textNode = testDiv.querySelector('p')!.childNodes[2] as Text;
+
+      const result = getTextAtPoint({ point: getPoint(textNode, 0) });
+
+      expect(result?.sourceContext?.sentence).toEqual({
+        text: '古池や\n蛙飛び込む\n水の音',
+        offset: 4,
+        truncated: 'none',
+      });
+      expect(result?.sourceContext?.excerpt.prelude).toEqual(['古池や']);
+    });
+
+    it('measures the offset after a line break right before the lookup', () => {
+      testDiv.innerHTML = '<p>今日は<br>晴れです。</p>';
+      const textNode = testDiv.querySelector('p')!.childNodes[2] as Text;
+
+      const result = getTextAtPoint({ point: getPoint(textNode, 0) });
+
+      expect(result?.text).toBe('晴れです');
+      expect(result?.sourceContext?.sentence).toEqual({
+        text: '今日は\n晴れです。',
+        offset: 4,
+        truncated: 'none',
+      });
+    });
+
+    it('keeps a line break right after the looked-up text', () => {
+      testDiv.innerHTML = '<p>前の文。今日は<br>晴れ</p>';
+      const textNode = testDiv.querySelector('p')!.firstChild as Text;
+
+      const result = getTextAtPoint({ point: getPoint(textNode, 4) });
+
+      expect(result?.text).toBe('今日は晴れ');
+      expect(result?.sourceContext?.sentence).toEqual({
+        text: '今日は\n晴れ',
+        offset: 0,
+        truncated: 'none',
+      });
+    });
+
+    it('trims a line break at the start of the sentence', () => {
+      testDiv.innerHTML = '<p>前の文。<br>今日は晴れです。</p>';
+      const textNode = testDiv.querySelector('p')!.childNodes[2] as Text;
+
+      const result = getTextAtPoint({ point: getPoint(textNode, 0) });
+
+      expect(result?.sourceContext?.sentence).toEqual({
+        text: '今日は晴れです。',
+        offset: 0,
+        truncated: 'none',
+      });
+    });
+
+    it('ignores hidden line breaks', () => {
+      testDiv.innerHTML = '<p>今日は<br style="display: none">晴れです。</p>';
+      const textNode = testDiv.querySelector('p')!.firstChild as Text;
+
+      const result = getTextAtPoint({ point: getPoint(textNode, 0) });
+
+      expect(result?.sourceContext?.sentence?.text).toBe('今日は晴れです。');
     });
 
     it('stops at a block element with no text', () => {
@@ -673,6 +738,20 @@ describe('getTextAtPoint (source context)', () => {
       expect(firstLine?.sourceContext?.excerpt.source).toEqual(['今日は晴れ']);
     });
 
+    it('keeps a <br> in preformatted text but stops at its newlines', () => {
+      testDiv.innerHTML =
+        '<div style="white-space: pre-wrap">一行目\n二行目<br>三行目\n四行目</div>';
+      const textNode = testDiv.querySelector('div')!.firstChild as Text;
+
+      const result = getTextAtPoint({ point: getPoint(textNode, 4) });
+
+      expect(result?.sourceContext?.sentence).toEqual({
+        text: '二行目\n三行目',
+        offset: 0,
+        truncated: 'none',
+      });
+    });
+
     it('ignores newlines that show as spaces', () => {
       testDiv.innerHTML = '<p>今日は\n晴れです</p>';
       const textNode = testDiv.querySelector('p')!.firstChild as Text;
@@ -732,8 +811,9 @@ describe('getTextAtPoint (source context)', () => {
         const result = getTextAtPoint({ point: getPoint(textNode, 0) });
 
         expect(result?.text).toBe('一生懸命');
+        // Each <br> here is in flow, so it shows as a line break.
         expect(result?.sourceContext?.sentence).toEqual({
-          text: '一生懸命、',
+          text: '一\n生\n懸\n命\n、',
           offset: 0,
           truncated: 'none',
         });
@@ -843,6 +923,20 @@ describe('getTextAtPoint (source context)', () => {
       });
       expect(afterEmptyBase?.sourceContext?.sentence).toEqual({
         text: 'これは駆込みです。',
+        offset: 4,
+        truncated: 'none',
+      });
+    });
+
+    it('points at the base text for an <rt> lookup after a line break', () => {
+      testDiv.innerHTML =
+        '<p>今日は<br><ruby>漢字<rt>かんじ</rt></ruby>です。</p>';
+      const textNode = testDiv.querySelector('rt')!.firstChild as Text;
+
+      const result = getTextAtPoint({ point: getPoint(textNode, 0) });
+
+      expect(result?.sourceContext?.sentence).toEqual({
+        text: '今日は\n漢字です。',
         offset: 4,
         truncated: 'none',
       });
