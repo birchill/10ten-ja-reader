@@ -193,8 +193,8 @@ importers:
         specifier: 1.4.0
         version: 1.4.0(webpack@5.113.0(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35))
       xmlbuilder2:
-        specifier: 5.1.1
-        version: 5.1.1
+        specifier: 5.1.3
+        version: 5.1.3
       yargs:
         specifier: 18.2.1
         version: 18.2.1
@@ -5172,8 +5172,8 @@ packages:
     resolution: {integrity: sha512-T4rieHaC1EXcES0Kxxj4JWgaUQHDk+qwHcYOCFHfiwKz7tOVPLq7Hjq9dM1WCMhylqMEfP7hMcOIChvotiZegA==}
     engines: {node: '>=4.0.0'}
 
-  xmlbuilder2@5.1.1:
-    resolution: {integrity: sha512-iJhvJvZayEJwF+LHzEIfRlnJ7o3LoU3kSYivS5yBXMsK4UZQagrk6sY77l74Nv3q9PXR98dHMeGadASyd++P7A==}
+  xmlbuilder2@5.1.3:
+    resolution: {integrity: sha512-i5FECRa62p5J79xh7VsCOxGbcK+4Az+O8SBpyXihXIv5vt7bU7qjjKzz/R8T2UygT8kluPwftf2B/GNWAazoNA==}
     engines: {node: '>=22.0'}
 
   xmlbuilder@11.0.1:
@@ -9968,7 +9968,7 @@ snapshots:
       sax: 1.4.1
       xmlbuilder: 11.0.1
 
-  xmlbuilder2@5.1.1:
+  xmlbuilder2@5.1.3:
     dependencies:
       '@oozcitak/dom': 5.2.1
       '@oozcitak/infra': 4.0.0
