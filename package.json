@@ -101,7 +101,7 @@
     "nano-staged": "1.0.2",
     "oxlint": "1.98.0",
     "oxlint-tsgolint": "7.1.2000",
-    "playwright": "1.65.2",
+    "playwright": "1.66.1",
     "postcss": "8.5.35",
     "postcss-load-config": "6.0.1",
     "postcss-loader": "8.2.2",
