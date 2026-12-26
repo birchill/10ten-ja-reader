@@ -550,10 +550,11 @@ describe('getTextAtPoint (source context)', () => {
 
       const result = getTextAtPoint({ point: getPoint(textNode, 1) });
 
-      // The excerpt stops at the first 。 even inside the quote.
+      // The excerpt keeps the quoted text before the lookup, like the
+      // sentence.
       expect(result?.sourceContext?.excerpt).toEqual({
         prelude: [
-          '」と言った、',
+          '彼は「行こう。」と言った、',
           { base: ['今日'], transcription: ['きょう'] },
           'は',
         ],
