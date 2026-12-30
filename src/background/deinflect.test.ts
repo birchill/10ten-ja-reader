@@ -108,6 +108,43 @@ describe('deinflect', () => {
     });
   });
 
+  it('deinflects -neba', () => {
+    const cases: Array<[string, string, number, Array<Reason>]> = [
+      ['払わねば', '払う', WordType.GodanVerb, []],
+      ['行かねば', '行く', WordType.GodanVerb, []],
+      ['急がねば', '急ぐ', WordType.GodanVerb, []],
+      ['話さねば', '話す', WordType.GodanVerb, []],
+      ['待たねば', '待つ', WordType.GodanVerb, []],
+      ['死なねば', '死ぬ', WordType.GodanVerb, []],
+      ['学ばねば', '学ぶ', WordType.GodanVerb, []],
+      ['読まねば', '読む', WordType.GodanVerb, []],
+      ['守らねば', '守る', WordType.GodanVerb, []],
+      ['食べねば', '食べる', WordType.IchidanVerb, []],
+      ['見せねば', '見せる', WordType.IchidanVerb, []],
+      ['来ねば', '来る', WordType.KuruVerb, []],
+      ['こねば', 'くる', WordType.KuruVerb, []],
+      ['せねば', 'する', WordType.SuruVerb, []],
+      ['愛さねば', '愛する', WordType.SpecialSuruVerb, [Reason.Irregular]],
+      ['論ぜねば', '論ずる', WordType.SpecialSuruVerb, [Reason.Irregular]],
+      ['読ませねば', '読む', WordType.GodanVerb, [Reason.Causative]],
+    ];
+
+    for (const [inflected, plain, type, reasons] of cases) {
+      const result = deinflect(inflected);
+      const match = result.find(
+        (candidate) => candidate.word === plain && candidate.type & type
+      );
+      expect(match).toMatchObject({
+        reasonChains: [[...reasons, Reason.Negative, Reason.Ba]],
+        word: plain,
+      });
+    }
+
+    // The conditional of a verb that itself ends in ぬ is not a negative form
+    const shineba = deinflect('死ねば').find(({ word }) => word === '死ぬ');
+    expect(shineba).toMatchObject({ reasonChains: [[Reason.Ba]] });
+  });
+
   it('deinflects ki to kuru', () => {
     const result = deinflect('き');
     const match = result.find((candidate) => candidate.word === 'くる');
