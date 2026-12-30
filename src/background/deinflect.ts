@@ -463,21 +463,18 @@ export function deinflect(word: string): Array<CandidateWord> {
   do {
     const thisCandidate = result[i];
 
-    // Don't deinflect masu-stem results of Ichidan verbs any further since
-    // they should already be the plain form.
+    // For masu-stem results of Ichidan verbs (e.g. 言われ -> 言われる), only
+    // allow further deinflection through passive, causative, causative-passive,
+    // and potential-or-passive rules so stems like 言われ in 言われ続ける are
+    // recognized.
     //
-    // Without this we would take something like 食べて, try deinflecting it as
-    // a masu stem into 食べてる and then try de-inflecting it as a continuous
-    // form. However, we should just stop immediately after de-inflecting to
-    // the plain form.
-    if (
-      thisCandidate.type & Type.IchidanVerb &&
+    // Other rules would cause false positives: for example, taking 食べて as a
+    // masu stem into 食べてる and then deinflecting it as a continuous form.
+    const isMasuStemIchidan =
+      (thisCandidate.type & Type.IchidanVerb) !== 0 &&
       thisCandidate.reasonChains.length === 1 &&
       thisCandidate.reasonChains[0].length === 1 &&
-      thisCandidate.reasonChains[0][0] === Reason.MasuStem
-    ) {
-      continue;
-    }
+      thisCandidate.reasonChains[0][0] === Reason.MasuStem;
 
     const word = thisCandidate.word;
     const type = thisCandidate.type;
@@ -530,6 +527,19 @@ export function deinflect(word: string): Array<CandidateWord> {
         }
 
         if (ending !== rule.from && hiraganaEnding !== rule.from) {
+          continue;
+        }
+
+        if (
+          isMasuStemIchidan &&
+          !rule.reasons.some(
+            (r) =>
+              r === Reason.Passive ||
+              r === Reason.Causative ||
+              r === Reason.CausativePassive ||
+              r === Reason.PotentialOrPassive
+          )
+        ) {
           continue;
         }
 
