@@ -72,6 +72,68 @@ describe('deinflect', () => {
     });
   });
 
+  it('deinflects derived passive, causative, and causative-passive -masu stems', () => {
+    const cases: Array<[string, string, number, Array<Reason>]> = [
+      ['言われ', '言う', WordType.GodanVerb, [Reason.Passive, Reason.MasuStem]],
+      [
+        '言わせ',
+        '言う',
+        WordType.GodanVerb,
+        [Reason.Causative, Reason.MasuStem],
+      ],
+      [
+        '言わされ',
+        '言う',
+        WordType.GodanVerb,
+        [Reason.CausativePassive, Reason.MasuStem],
+      ],
+      [
+        '食べられ',
+        '食べる',
+        WordType.IchidanVerb | WordType.KuruVerb,
+        [Reason.PotentialOrPassive, Reason.MasuStem],
+      ],
+      [
+        '食べさせ',
+        '食べる',
+        WordType.IchidanVerb | WordType.KuruVerb,
+        [Reason.Causative, Reason.MasuStem],
+      ],
+      [
+        '食べさせられ',
+        '食べる',
+        WordType.IchidanVerb | WordType.KuruVerb,
+        [Reason.CausativePassive, Reason.MasuStem],
+      ],
+      ['され', 'する', WordType.SuruVerb, [Reason.Passive, Reason.MasuStem]],
+      ['させ', 'する', WordType.SuruVerb, [Reason.Causative, Reason.MasuStem]],
+      [
+        'こられ',
+        'くる',
+        WordType.KuruVerb,
+        [Reason.PotentialOrPassive, Reason.MasuStem],
+      ],
+      [
+        'こさせ',
+        'くる',
+        WordType.KuruVerb,
+        [Reason.Causative, Reason.MasuStem],
+      ],
+    ];
+
+    for (const [inflected, plain, type, reasons] of cases) {
+      const result = deinflect(inflected);
+      const match = result.find((candidate) => candidate.word === plain);
+      expect(match).toEqual({ reasonChains: [reasons], type, word: plain });
+    }
+
+    // Ensure te-form verbs are not misclassified as continuous stems
+    const tabete = deinflect('食べて').find(
+      (candidate) => candidate.word === '食べる'
+    );
+    expect(tabete?.reasonChains).toEqual([[Reason.Te]]);
+  });
+
   it('deinflects -nu', () => {
     const cases = [
       ['思わぬ', '思う', 2],
