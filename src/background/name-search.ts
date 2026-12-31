@@ -1,12 +1,12 @@
 import Bugsnag from '@birchill/bugsnag-zero';
 import type { NameResult } from '@birchill/jpdict-idb';
 import { AbortError, getNames } from '@birchill/jpdict-idb';
-import { expandChoon, kyuujitaiToShinjitai } from '@birchill/normal-jp';
+import { kyuujitaiToShinjitai } from '@birchill/normal-jp';
 
-import { MAX_CHOON_VARIANTS } from '../common/limits';
 import { isNoSplitPoint } from '../common/no-split-mask';
 import { isOnlyDigits } from '../utils/char-range';
 
+import { getLongVowelVariants } from './long-vowel-variants';
 import type { NameSearchResult } from './search-result';
 
 export async function nameSearch({
@@ -54,11 +54,8 @@ export async function nameSearch({
       break;
     }
 
-    // Expand ー to its various possibilities
-    const variations = [
-      input,
-      ...expandChoon(input, { maxVariants: MAX_CHOON_VARIANTS }),
-    ];
+    // Expand ー (or 〜) to its various possibilities
+    const variations = [input, ...getLongVowelVariants(input)];
 
     // See if there are any 旧字体 we can convert to 新字体
     const toNew = kyuujitaiToShinjitai(input);

@@ -89,6 +89,47 @@ describe('wordSearch', () => {
     expect(lookups).toContain('そうゆう');
   });
 
+  it.each([
+    ['そ〜ゆ〜', 'そうゆう'],
+    ['そ～ゆ～', 'そうゆう'],
+  ])('treats a wave dash in %s like ー', async (text, expected) => {
+    const [normalized, inputLengths] = normalizeInput(text);
+
+    const result = await wordSearch({
+      getWords: async ({ input }) =>
+        input === expected ? [makeWordResult({ id: 5, reading: input })] : [],
+      input: normalized,
+      inputLengths,
+      maxResults: 10,
+    });
+
+    expect(result?.matchLen).toBe(4);
+  });
+
+  it.each([
+    // "from ...", not カラー ("color")
+    ['から〜', ['からー']],
+    // "Paris to London", not パリー ("parry")
+    ['パリ〜ロンドン', ['パリー', 'パリイ']],
+  ])('does not look up %s as a longer word', async (text, longerWords) => {
+    const [normalized, inputLengths] = normalizeInput(text);
+    const lookups: Array<string> = [];
+
+    await wordSearch({
+      getWords: async ({ input }) => {
+        lookups.push(input);
+        return [];
+      },
+      input: normalized,
+      inputLengths,
+      maxResults: 10,
+    });
+
+    for (const word of longerWords) {
+      expect(lookups).not.toContain(word);
+    }
+  });
+
   it('tries 旧字体 to 新字体 variants', async () => {
     const [normalized, inputLengths] = normalizeInput('國語');
     const lookups: Array<string> = [];
