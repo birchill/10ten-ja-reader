@@ -125,8 +125,10 @@ export function extractSentence(
  * Endings inside a 「」 or 『』 quote don't count, so 「雨だ。寒い。」と言った。
  * is one sentence. So is 「すごい！最高！」 followed by another sentence, and
  * an unclosed 「 runs to the next break or the cap.
+ *
+ * The flashcard excerpt uses these same bounds, so it keeps quoted text too.
  */
-function findSentenceBounds(
+export function findSentenceBounds(
   text: string,
   lookupStart: number
 ): [start: number, end: number] {

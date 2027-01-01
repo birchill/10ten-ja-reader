@@ -15,49 +15,11 @@ export type ContextPart = string | SourceRuby;
  * Iterates over an array in reverse order, yielding items and their indices.
  * Useful for processing preludes from end to start.
  */
-export function* reverseIterator<T>(
+function* reverseIterator<T>(
   arr: Array<T>
 ): Generator<[item: T, index: number], void, unknown> {
   for (let i = arr.length - 1; i >= 0; i--) {
     yield [arr[i]!, i];
-  }
-}
-
-/**
- * Iterates over a string in reverse order, yielding characters and their indices.
- * Also provides the previous and next characters for context.
- */
-export function* reverseStringIterator(
-  str: string
-): Generator<
-  [char: string, index: number, before: string, after: string],
-  void,
-  unknown
-> {
-  for (let i = str.length - 1; i >= 0; i--) {
-    const before = str[i - 1] || '';
-    const char = str[i]!;
-    const after = str[i + 1] || '';
-    yield [char, i, before, after];
-  }
-}
-
-/**
- * Iterates over a string forward, yielding characters and their indices.
- * Also provides the previous and next characters for context.
- */
-export function* forwardStringIterator(
-  str: string
-): Generator<
-  [char: string, index: number, before: string, after: string],
-  void,
-  unknown
-> {
-  for (let i = 0; i < str.length; i++) {
-    const before = str[i - 1] || '';
-    const char = str[i]!;
-    const after = str[i + 1] || '';
-    yield [char, i, before, after];
   }
 }
 
@@ -93,7 +55,7 @@ export function mergeAdjacentStrings(
 //
 // ----------------------------------------------------------------------------
 
-function getPartLength(part: ContextPart): number {
+export function getPartLength(part: ContextPart): number {
   if (typeof part === 'string') {
     return part.length;
   }

@@ -1,11 +1,13 @@
-import { type SourceSentence, extractSentence } from '../source-sentence';
+import {
+  type SourceSentence,
+  extractSentence,
+  findSentenceBounds,
+} from '../source-sentence';
 
 import {
-  createCharSetChecker,
-  forwardStringIterator,
+  type ContextPart,
+  getPartLength,
   mergeAdjacentStrings,
-  reverseIterator,
-  reverseStringIterator,
   trimByMaxLength,
 } from './context-utils';
 
@@ -20,10 +22,10 @@ export type SourceContext = {
    * A short excerpt around the looked-up text that keeps any ruby, for
    * flashcards.
    *
-   * It keeps about 40 characters on each side of the looked-up text. It stops
-   * at the first sentence-ending mark, such as 。, even inside a quote. Like
-   * `sentence`, it also stops at block boundaries and at newlines in
-   * preformatted text.
+   * It keeps about 40 characters on each side of the looked-up text. Like
+   * `sentence`, endings inside 「」 or 『』 quotes don't count and a closing
+   * quote followed by と or って continues the excerpt. It also stops at block
+   * boundaries and at newlines in preformatted text.
    */
   excerpt: SourceExcerpt;
 
@@ -120,9 +122,14 @@ export function buildSourceContext(
   prelude = mergeAdjacentStrings(prelude);
   source = mergeAdjacentStrings(source);
 
-  // Trim by hard stops
-  prelude = trimPreludeByHardStops(prelude);
-  source = trimSourceByHardStops(source);
+  // Trim to the sentence around the lookup, using the same rules as
+  // `sentence` so quoted text stays in the excerpt too. Unlike `sentence`, we
+  // keep ruby parts.
+  ({ prelude, source } = trimContextToSentence(
+    prelude,
+    source,
+    rawContext.baseOffset
+  ));
 
   // Trim whitespace
   prelude = trimPreludeWhitespace(prelude);
@@ -171,61 +178,101 @@ function trimSourceByBreaks(
 
 // ----------------------------------------------------------------------------
 //
-// Hard stops
+// Sentence bounds
 //
 // ----------------------------------------------------------------------------
 
-function trimPreludeByHardStops(
-  prelude: Array<string | SourceRuby>
-): Array<string | SourceRuby> {
-  const result: Array<string | SourceRuby> = [];
+function trimContextToSentence(
+  prelude: Array<ContextPart>,
+  source: Array<ContextPart>,
+  baseOffset: number
+): { prelude: Array<ContextPart>; source: Array<ContextPart> } {
+  const preludeText = flattenParts(prelude);
+  const text = preludeText + flattenParts(source);
+  const lookupStart = Math.min(preludeText.length + baseOffset, text.length);
+  const [start, end] = findSentenceBounds(text, lookupStart);
 
-  for (const [part] of reverseIterator(prelude)) {
-    if (typeof part !== 'string') {
-      result.unshift(part);
-      continue;
-    }
-
-    for (const [char, i] of reverseStringIterator(part)) {
-      if (isHardStop(char)) {
-        if (i + 1 < part.length) {
-          result.unshift(part.substring(i + 1));
-        }
-        return result;
-      }
-    }
-
-    result.unshift(part);
-  }
-
-  return result;
+  return {
+    prelude: trimPartsByRange(prelude, start, preludeText.length),
+    source: trimSourceByRange(
+      source,
+      Math.max(start - preludeText.length, 0),
+      end - preludeText.length
+    ),
+  };
 }
 
-function trimSourceByHardStops(
-  source: Array<string | SourceRuby>
-): Array<string | SourceRuby> {
-  const result: Array<string | SourceRuby> = [];
+/**
+ * Returns the parts of `source` that cover the flattened text range
+ * [`start`, `end`).
+ *
+ * We always keep the first part, where the lookup starts and `sourceOffset`
+ * points into it. When that part is a ruby with no base text, e.g. when its
+ * base is an image, it measures 0 characters, so the range never covers it.
+ * The range can also be empty when that ruby is all `source` holds.
+ */
+function trimSourceByRange(
+  source: Array<ContextPart>,
+  start: number,
+  end: number
+): Array<ContextPart> {
+  const [firstPart, ...rest] = source;
+  if (firstPart === undefined) {
+    return [];
+  }
 
-  for (const part of source) {
-    if (typeof part !== 'string') {
+  // A ruby with no base text has length 0, so it doesn't shift the offsets
+  // of the remaining parts.
+  if (getPartLength(firstPart) === 0) {
+    return [firstPart, ...trimPartsByRange(rest, start, end)];
+  }
+
+  return trimPartsByRange(source, start, end);
+}
+
+/**
+ * Returns the parts of `parts` that cover the flattened text range
+ * [`start`, `end`).
+ *
+ * A ruby part is kept whole so its base spans stay paired with their
+ * transcriptions, even when the range starts or ends inside it.
+ */
+function trimPartsByRange(
+  parts: Array<ContextPart>,
+  start: number,
+  end: number
+): Array<ContextPart> {
+  if (start >= end) {
+    return [];
+  }
+
+  const result: Array<ContextPart> = [];
+  let offset = 0;
+
+  for (const part of parts) {
+    const partLength = getPartLength(part);
+    const partStart = offset;
+    const partEnd = offset + partLength;
+    offset = partEnd;
+
+    if (partEnd <= start) {
+      continue;
+    }
+    if (partStart >= end) {
+      break;
+    }
+
+    if (typeof part === 'string') {
+      const from = Math.max(start - partStart, 0);
+      const to = Math.min(end - partStart, partLength);
+      result.push(part.slice(from, to));
+    } else {
       result.push(part);
-      continue;
     }
-
-    for (const [char, i] of forwardStringIterator(part)) {
-      if (isHardStop(char)) {
-        result.push(part.substring(0, i + 1));
-        return result;
-      }
-    }
-
-    result.push(part);
   }
 
   return result;
 }
-
-const isHardStop = createCharSetChecker(['。', '！', '？', '!', '?']);
 
 // ----------------------------------------------------------------------------
 //
