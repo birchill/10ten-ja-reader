@@ -194,12 +194,40 @@ function trimContextToSentence(
 
   return {
     prelude: trimPartsByRange(prelude, start, preludeText.length),
-    source: trimPartsByRange(
+    source: trimSourceByRange(
       source,
       Math.max(start - preludeText.length, 0),
       end - preludeText.length
     ),
   };
+}
+
+/**
+ * Returns the parts of `source` that cover the flattened text range
+ * [`start`, `end`).
+ *
+ * We always keep the first part, where the lookup starts and `sourceOffset`
+ * points into it. When that part is a ruby with no base text, e.g. when its
+ * base is an image, it measures 0 characters, so the range never covers it.
+ * The range can also be empty when that ruby is all `source` holds.
+ */
+function trimSourceByRange(
+  source: Array<ContextPart>,
+  start: number,
+  end: number
+): Array<ContextPart> {
+  const [firstPart, ...rest] = source;
+  if (firstPart === undefined) {
+    return [];
+  }
+
+  // A ruby with no base text has length 0, so it doesn't shift the offsets
+  // of the remaining parts.
+  if (getPartLength(firstPart) === 0) {
+    return [firstPart, ...trimPartsByRange(rest, start, end)];
+  }
+
+  return trimPartsByRange(source, start, end);
 }
 
 /**

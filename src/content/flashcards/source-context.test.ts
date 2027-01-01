@@ -29,7 +29,7 @@ describe('buildSourceContext', () => {
       });
     });
 
-    it('keeps a closing quote followed by と or って', () => {
+    it('keeps a closing quote followed by と', () => {
       const text = '“行こう。”と言った、今日は晴れです。明日は雨。';
       const context = buildSourceContext(
         contextAround(text, text.indexOf('晴れ')),
@@ -40,6 +40,72 @@ describe('buildSourceContext', () => {
         prelude: ['“行こう。”と言った、今日は'],
         source: ['晴れです。'],
         sourceOffset: 0,
+      });
+    });
+
+    it('keeps a closing quote followed by って', () => {
+      const text = '“行こう。”って言った、今日は晴れです。明日は雨。';
+      const context = buildSourceContext(
+        contextAround(text, text.indexOf('晴れ')),
+        '晴れ'.length
+      );
+
+      expect(context.excerpt).toEqual({
+        prelude: ['“行こう。”って言った、今日は'],
+        source: ['晴れです。'],
+        sourceOffset: 0,
+      });
+    });
+
+    it('keeps a looked-up ruby with no base text', () => {
+      // <p>これは<ruby><img><rt>かんじ</rt></ruby>です。</p>
+      const ruby: SourceRuby = { base: [''], transcription: ['かんじ'] };
+      const context = buildSourceContext(
+        {
+          prelude: ['これは'],
+          source: [ruby, 'です。'],
+          sourceOffset: 0,
+          inTranscription: true,
+          baseOffset: 0,
+        },
+        'かんじ'.length
+      );
+
+      expect(context.excerpt).toEqual({
+        prelude: ['これは'],
+        source: [ruby, 'です。'],
+        sourceOffset: 0,
+      });
+      expect(context.sentence).toEqual({
+        text: 'これはです。',
+        offset: 3,
+        truncated: 'none',
+      });
+    });
+
+    it('keeps a looked-up ruby with no base text when it is the only source part', () => {
+      // <p>これは<ruby><img><rt>かんじ</rt></ruby></p>, looking up んじ.
+      const ruby: SourceRuby = { base: [''], transcription: ['かんじ'] };
+      const context = buildSourceContext(
+        {
+          prelude: ['これは'],
+          source: [ruby],
+          sourceOffset: 1,
+          inTranscription: true,
+          baseOffset: 0,
+        },
+        'んじ'.length
+      );
+
+      expect(context.excerpt).toEqual({
+        prelude: ['これは'],
+        source: [ruby],
+        sourceOffset: 1,
+      });
+      expect(context.sentence).toEqual({
+        text: 'これは',
+        offset: 3,
+        truncated: 'none',
       });
     });
 
