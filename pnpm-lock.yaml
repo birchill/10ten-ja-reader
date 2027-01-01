@@ -193,8 +193,8 @@ importers:
         specifier: 1.4.0
         version: 1.4.0(webpack@5.114.4(esbuild@0.28.2)(lightningcss@1.33.0)(postcss@8.5.35))
       xmlbuilder2:
-        specifier: 5.1.4
-        version: 5.1.4
+        specifier: 5.1.5
+        version: 5.1.5
       yargs:
         specifier: 18.2.1
         version: 18.2.1
@@ -837,8 +837,8 @@ packages:
   '@octokit/types@16.0.0':
     resolution: {integrity: sha512-sKq+9r1Mm4efXW1FCk7hFSeJo4QKreL/tTbR0rz/qx/r1Oa2VV83LTA/H/MuCOX7uCIJmQVRKBcbmWoySjAnSg==}
 
-  '@oozcitak/dom@5.2.1':
-    resolution: {integrity: sha512-r4kcFzwszxE8fJBnryNaIwglqVicBGzF71QcXiScSCL4EQhBdU0avOnncFFESyKHsBIgl0LwSmi/COK3wXTdPg==}
+  '@oozcitak/dom@5.2.2':
+    resolution: {integrity: sha512-4ylxpMSrBXEOqLCmzVyIb0pLtRf/n1S6lvvPlDbEWHhdDkbfUb7RVFutGJ2nHXlJzGaX4fy/7OIZwzVGv4sl9w==}
     engines: {node: '>=22.0'}
 
   '@oozcitak/infra@4.0.0':
@@ -5183,8 +5183,8 @@ packages:
     resolution: {integrity: sha512-T4rieHaC1EXcES0Kxxj4JWgaUQHDk+qwHcYOCFHfiwKz7tOVPLq7Hjq9dM1WCMhylqMEfP7hMcOIChvotiZegA==}
     engines: {node: '>=4.0.0'}
 
-  xmlbuilder2@5.1.4:
-    resolution: {integrity: sha512-hq3wb8la1ZzZT4ZTSDDPBKChAYHFIaSVbj14DtDN8Bh68S6ZrZcvAByV+3FJgoZoVg4qLDOp/r9vKA3sNEmigQ==}
+  xmlbuilder2@5.1.5:
+    resolution: {integrity: sha512-n1icClYpYm10HtcfWWgH0yV0KuwaaL5frluMCNakwqID+AnjzuVUMA07uIbNu7/X+WKHU+OCKm7a2RQzYpwh0g==}
     engines: {node: '>=22.0'}
 
   xmlbuilder@11.0.1:
@@ -5894,7 +5894,7 @@ snapshots:
     dependencies:
       '@octokit/openapi-types': 27.0.0
 
-  '@oozcitak/dom@5.2.1':
+  '@oozcitak/dom@5.2.2':
     dependencies:
       '@oozcitak/infra': 4.0.0
       '@oozcitak/url': 5.0.0
@@ -9986,9 +9986,9 @@ snapshots:
       sax: 1.4.1
       xmlbuilder: 11.0.1
 
-  xmlbuilder2@5.1.4:
+  xmlbuilder2@5.1.5:
     dependencies:
-      '@oozcitak/dom': 5.2.1
+      '@oozcitak/dom': 5.2.2
       '@oozcitak/infra': 4.0.0
       '@oozcitak/url': 5.0.0
       '@oozcitak/util': 12.0.0
